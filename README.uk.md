@@ -4,7 +4,13 @@
 
 Бібліотека C99 для нерухомої камери. Детектор ділить кадр на 28×28 комірок і веде для кожної середню яскравість та відхилення. Після прогріву комірки зі змінами оновлюють фон у чотири рази повільніше. Нерухомий об’єкт з часом може стати частиною фону.
 
-[Android](#android) · [Python](#python) · [Порівняння на 31 відео](#cdnet-2014) · [ESP32-CAM](#esp32-cam)
+[Arduino IDE](#arduino-ide) · [Android](#android) · [Python](#python) · [Порівняння на 31 відео](#cdnet-2014) · [ESP32-CAM](#esp32-cam)
+
+## Arduino IDE
+
+Завантажте [DeltaMotion 0.1.0 ZIP](https://github.com/2ruslan/DeltaMotion/archive/refs/tags/0.1.0.zip) і виберіть **Sketch → Include Library → Add .ZIP Library**. У скетчі підключіть `<DeltaMotion.h>`. Приклад [Basic](examples/Basic/Basic.ino) працює без камери.
+
+Для [ESP32Camera](examples/ESP32Camera/ESP32Camera.ino) встановіть **esp32 by Espressif Systems** (перевірено з 3.2.0), виберіть **AI Thinker ESP32-CAM** із PSRAM і відкрийте **File → Examples → DeltaMotion → ESP32Camera**. Для інших плат змініть призначення контактів. Після прошивання відкрийте Serial Monitor на **115200 бод**. Скетч локально обробляє сірі кадри 320×240 та виводить кількість змінених комірок і підтверджений стан руху. Wi-Fi не потрібен.
 
 ## Android
 

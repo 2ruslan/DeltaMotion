@@ -4,7 +4,13 @@
 
 DeltaMotion detects changes in a fixed camera view using an adaptive 28×28 background model. Cells with large changes learn more slowly after warm-up. The C99 library borrows an 8-bit grayscale or Y plane for one call and allocates no heap memory. Use one detector per stream. A stationary object can eventually become part of the background.
 
-[Android](#android) · [Python](#python) · [31-video benchmark](#cdnet-2014) · [ESP32-CAM](#esp32-cam)
+[Arduino IDE](#arduino-ide) · [Android](#android) · [Python](#python) · [31-video benchmark](#cdnet-2014) · [ESP32-CAM](#esp32-cam)
+
+## Arduino IDE
+
+Install [DeltaMotion 0.1.0 ZIP](https://github.com/2ruslan/DeltaMotion/archive/refs/tags/0.1.0.zip) via **Sketch → Include Library → Add .ZIP Library**. Include `<DeltaMotion.h>` in your sketch. The [Basic](examples/Basic/Basic.ino) example runs without a camera.
+
+For [ESP32Camera](examples/ESP32Camera/ESP32Camera.ino), install **esp32 by Espressif Systems** (tested with 3.2.0), select **AI Thinker ESP32-CAM** with PSRAM, then open **File → Examples → DeltaMotion → ESP32Camera**. Other boards need a different pin map. After uploading, open Serial Monitor at **115200 baud**. The sketch processes 320×240 grayscale frames locally. It prints the changed cell count and confirmed motion state. No Wi-Fi is required.
 
 ## Android
 
