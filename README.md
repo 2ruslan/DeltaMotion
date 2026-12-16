@@ -4,7 +4,45 @@
 
 DeltaMotion detects changes in a fixed camera view using an adaptive 28×28 background model. Cells with large changes learn more slowly after warm-up. The C99 library borrows an 8-bit grayscale or Y plane for one call and allocates no heap memory. Use one detector per stream. A stationary object can eventually become part of the background.
 
-## Integration
+[Android](#android) · [Python](#python) · [31-video benchmark](#cdnet-2014) · [ESP32-CAM](#esp32-cam)
+
+## Android
+
+Copy [DeltaMotion.java](android/deltamotion/DeltaMotion.java) into `app/src/main/java/deltamotion/`. The Java implementation needs no JNI. Reuse the detector and the camera buffers. The following example assumes tightly packed NV21.
+
+```java
+import deltamotion.DeltaMotion;
+
+class Stream {
+    final DeltaMotion detector = new DeltaMotion(320, 240);
+
+    boolean sample(byte[] nv21, long elapsedMs) {
+        detector.update(nv21, 320, elapsedMs, null);
+        return detector.moving();
+    }
+}
+```
+
+Use `detector.nextDelayMs()` to schedule the next sample. See the [legacy Camera callback](android/example/MotionPreview.java) for NV21 buffer recycling. For Camera2, pass the Y plane's `getBuffer()` and `getRowStride()` to `update` with pixel stride 1. Match the buffer start and dimensions to the image region. Process before closing the image. The app manages permissions, preview and camera lifecycle.
+
+## Python
+
+Copy [deltamotion.py](python/deltamotion.py) next to your script. The standard-library implementation accepts contiguous 8-bit grayscale buffers, including C-contiguous NumPy uint8 arrays. Pass the row stride in bytes. The mask is optional.
+
+```python
+from deltamotion import DeltaMotion
+
+detector = DeltaMotion(320, 240)
+mask = bytearray(98)
+
+def sample(gray, elapsed_ms):
+    changed = detector.update(gray, 320, elapsed_ms, mask)
+    return changed, detector.moving, detector.next_delay_ms
+```
+
+Both ports matched C on all 7,840 sampled frames across 31 videos, including changed-cell counts, masks and confirmed decisions. Java byte arrays and direct buffers were checked on a desktop JVM. The camera example was compiled to DEX for Android API 24. The earlier Nexus panel used Regional R3. AB1 Slow has yet to be measured on that tablet.
+
+## C integration
 
 Compile `src/deltamotion_ab.c` and add `src` to the include path, or use CMake with `add_subdirectory` and link the `deltamotion` target. The [Arduino example](examples/Basic/Basic.ino) prints 0, 0, 1, 0.
 
@@ -40,3 +78,47 @@ ctest --test-dir build --output-on-failure
 ```
 
 The package version for build tools is 0.1.0. The detector version is available as `DM_DETECTOR_VERSION`. DeltaMotion originated in the delta2system project.
+
+## CDnet 2014
+
+On 31 [CDnet 2014](https://changedetection.net/dataset2014/) videos, **AB1 Slow scored 87.12% F1 and 84.43% accuracy**. Of 59,808 labeled frames, 31,475 were true positives, 19,023 true negatives, 3,878 false positives and 5,432 misses. The first 21 scenes were used during development. On 10 additional scenes with settings held fixed, F1 was 88.00% for AB1 Slow and 87.26% for DVR-Scan. DVR-Scan had fewer false alarms there (12.72% vs 20.44% FPR).
+
+| Profile | F1 % | Accuracy % | Recall % | FPR % | State B | Hz | µs/call | CPU % |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **DeltaMotion AB1 Slow** | 87.12 | 84.43 | 85.28 | 16.93 | 3144 | 2.58 | 122 | 0.045 |
+| DVR-Scan | 85.39 | 82.36 | 83.53 | 19.52 | 4684800 | 25.00 | 3733 | 7.669 |
+| AB1 400-100 | 80.76 | 79.24 | 70.59 | 6.82 | 3144 | 2.59 | 118 | 0.043 |
+| R3 400-100 | 80.09 | 76.32 | 77.17 | 25.06 | 1684 | 2.70 | 112 | 0.051 |
+| Frigate | 78.59 | 66.44 | 99.82 | 87.36 | 53300 | 5.01 | 773 | 0.342 |
+| ViBe | 78.42 | 69.58 | 89.54 | 62.58 | 2311764 | 25.00 | 1421 | 3.135 |
+| OpenCV KNN | 73.36 | 70.71 | 65.37 | 20.68 | 3686400 | 25.00 | 4573 | 9.532 |
+| OpenCV MOG2 | 72.34 | 69.85 | 63.89 | 20.54 | 4684800 | 25.00 | 3394 | 6.951 |
+| RunningAvg | 70.68 | 63.66 | 70.99 | 48.16 | 76800 | 25.00 | 304 | 0.848 |
+| Multiscale 8+16 | 70.19 | 66.33 | 64.22 | 30.27 | 3032 | 25.00 | 128 | 0.309 |
+| Grid 28 | 65.99 | 61.18 | 61.02 | 38.57 | 1584 | 25.00 | 375 | 0.196 |
+| Grid R3 | 64.30 | 61.67 | 55.94 | 29.09 | 1684 | 25.00 | 115 | 0.262 |
+| Grid Soft | 63.97 | 61.43 | 55.48 | 28.99 | 1592 | 25.00 | 119 | 0.278 |
+| aHash 40 | 61.49 | 58.80 | 53.31 | 32.35 | 1800 | 25.00 | 131 | 0.316 |
+| PixelDiff | 57.52 | 52.55 | 52.05 | 46.63 | 76800 | 25.00 | 226 | 0.679 |
+| Grid R1 | 54.52 | 55.90 | 42.83 | 23.06 | 1684 | 25.00 | 116 | 0.262 |
+| Grid R2 | 51.24 | 54.33 | 38.89 | 20.79 | 1684 | 25.00 | 117 | 0.273 |
+| BlockDiff 40 | 49.19 | 57.47 | 33.36 | 3.66 | 1600 | 25.00 | 127 | 0.302 |
+| ESP-DL example | 46.01 | 40.72 | 40.93 | 59.61 | 76800 | 25.00 | 596 | 0.496 |
+| Eloquent proxy | 9.07 | 40.36 | 4.82 | 2.38 | 4800 | 25.00 | 198 | 0.432 |
+
+- **Scoring.** The same grayscale frames and spatial masks were used for every profile. Each video starts with 60 unscored warm-up frames. Any foreground pixel in the evaluated region makes a frame positive. Ambiguous frames without foreground are excluded. Stationary objects may still be labeled foreground. Metrics pool frames across scenes. FPR is the percentage of negative frames triggering a signal.
+- **Scheduling.** The PC harness replays one profile at a time on a 25 Hz timeline. Adaptive profiles sample every 400 ms with a 100 ms confirmation check. The previous decision is held between samples. Frigate uses its motion stage at 5 Hz. DVR-Scan uses a frame score threshold of 0.15 with two consecutive hits before clip padding. ESP-DL example and Eloquent proxy are desktop comparisons. Only AB1 Slow ships here.
+- **Resources.** State is measured or estimated for 320×240 and excludes camera buffers, exported masks and runtime overhead. OpenCV and DVR-Scan use model estimates. Frigate counts primary arrays. Mean wall time per call excludes warm-up. CPU % is measured process CPU seconds divided by 2,961.6 seconds of nominal video, expressed as a percentage of one core, including warm-up and map compression. Different sampling rates affect this comparison. These are desktop C and comparison harness results on an Intel Core i7-4790K. Java and Python performance will differ.
+
+## ESP32-CAM
+
+C AB1 Slow on ESP32-CAM at 240 MHz, 2 MiB PSRAM, 320×240 grayscale. Four 16-second runs from the repeat session. The last column divides total detector time by run duration, excluding camera acquisition.
+
+| Sampling | Calls | Mean ms | Max ms | Detector time |
+|---|---:|---:|---:|---:|
+| 400/100 ms | 40 | 8.091 | 8.196 | 2.023% |
+| 400/100 ms + 64×64 | 41 | 7.923 | 8.231 | 2.030% |
+| 10 Hz (1) | 160 | 8.089 | 8.249 | 8.088% |
+| 10 Hz (2) | 160 | 7.960 | 8.249 | 7.959% |
+
+The controlled test added a moving 64×64 patch to camera frames for eight seconds. The first confirmed sample came 100 ms after onset. Across 401 calls there were no frame errors or missed deadlines. The C state occupied 3,144 bytes. With the camera running, free internal heap fell from 224,972 to 221,768 bytes on allocation. These short runs measure execution cost and timing. They do not establish accuracy on real-world ESP scenes.
