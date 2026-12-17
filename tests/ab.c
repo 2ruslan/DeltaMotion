@@ -27,5 +27,22 @@ int main(void) {
     frame[27*32+27]=0;
     assert(dm_ab_update(&d,frame,sizeof frame,32,2900,bits)==1);
     assert(bits[97]==128 && !dm_ab_moving(&d));
+    /* Padded YUYV must agree with Y8 even if chroma changes every frame. */
+    static dm_ab_detector color;
+    uint8_t packed[28*64], other[DM_AB_BYTES];
+    assert(dm_ab_init(&d,28,28)==0);
+    assert(dm_ab_init(&color,28,28)==0);
+    for (unsigned t=0;t<32;++t) {
+        for (unsigned i=0;i<sizeof frame;++i) {
+            frame[i]=(uint8_t)(100+((i+t)%23==0 ? 80 : 0));
+            packed[i*2]=frame[i];
+            packed[i*2+1]=(uint8_t)(i+37*t);
+        }
+        int n=dm_ab_update(&d,frame,sizeof frame,32,t*400,bits);
+        assert(dm_ab_update_yuyv(&color,packed,sizeof packed,64,t*400,other)==n);
+        assert(!memcmp(bits,other,sizeof bits) && !memcmp(&d,&color,sizeof d));
+    }
+    assert(dm_ab_update_yuyv(&color,packed,sizeof packed,55,0,NULL)==-1);
+    assert(dm_ab_update_yuyv(&color,packed,64*27+55,64,0,NULL)==-1);
     return 0;
 }

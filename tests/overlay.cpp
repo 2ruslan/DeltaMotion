@@ -30,4 +30,13 @@ int main() {
   for (int i = 0; i < 28; i += 2)
     for (int j = 0; j < 28; j += 2) mark(i,j);
   assert(draw() == 32);
+  static uint8_t color[320 * 240 * 2];
+  memset(color, 128, sizeof color);
+  memset(mask, 0, sizeof mask);
+  mark(0, 0);
+  mark(27, 27);
+  assert(esphome::deltamotion::draw_boxes(color, 320, 240, mask, queue, true) == 2);
+  const uint8_t red[] = {58, 110, 58, 255};
+  assert(!memcmp(color, red, 4) && !memcmp(color + sizeof color - 4, red, 4));
+  assert(color[24] == 128 && color[320 * 240] == 128);
 }

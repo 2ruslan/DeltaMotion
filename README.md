@@ -16,9 +16,11 @@ For [ESP32Camera](examples/ESP32Camera/ESP32Camera.ino), install **esp32 by Espr
 
 ### Live camera with motion boxes
 
+For a [color preview with red boxes](esphome/esp32-cam-color.yaml), set `color: true` under `deltamotion:`. The default is grayscale. Both modes accept `draw_boxes: false`. Rebuild and flash after changing YAML. The detector reads brightness directly from YUYV before drawing. Two 320×240 color buffers need 150 KiB more PSRAM than grayscale. Only stream requests and explicit snapshots trigger JPEG compression, including snapshots requested automatically by a dashboard. Detection continues with no viewer.
+
 Use [esp32-cam-preview.yaml](esphome/esp32-cam-preview.yaml) for an AI Thinker ESP32-CAM with OV2640 and PSRAM. Keep your node name, network, API key and existing OTA settings. The top-level `deltamotion:` section owns the camera and the detection sensor. Remove the previous `esp32_camera:`, its dedicated camera I²C bus and the `platform: deltamotion` sensor when switching. This mode uses the fixed AI Thinker pins and ESP-IDF.
 
-Home Assistant exposes **DeltaMotion Camera** and **Camera Motion**. Open the live view to request JPEG frames. The camera samples at 320×240 grayscale every 400 ms and confirms a change after 100 ms. On confirmed motion, each group of adjacent changed cells gets a black and white outline (up to 32 groups). Boxes indicate changes in the image, not recognized people. Set `draw_boxes: false` for a clean preview. JPEG quality ranges from 30 to 90. Sending frames is optional and only happens on request. A slow reader may skip frames while detection continues.
+Home Assistant exposes **DeltaMotion Camera** and **Camera Motion**. Open the live view to request JPEG frames. In grayscale mode the camera samples at 320×240 every 400 ms and confirms a change after 100 ms. On confirmed motion, each group of adjacent changed cells gets a black and white outline (up to 32 groups). Boxes indicate changes in the image, not recognized people. Set `draw_boxes: false` for a clean preview. JPEG quality ranges from 30 to 90. Sending frames is optional and only happens on request. A slow reader may skip frames while detection continues.
 
 ### Motion sensor only
 

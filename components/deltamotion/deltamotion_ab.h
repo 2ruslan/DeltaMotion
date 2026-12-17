@@ -22,6 +22,9 @@ int dm_ab_init(dm_ab_detector *d,unsigned w,unsigned h);
  * Returns number of changed cells, -1 on invalid input, 0 on initialization. */
 int dm_ab_update(dm_ab_detector *d,const uint8_t *y,size_t length,size_t stride,
                  uint32_t elapsed_ms,uint8_t *mask);
+/* Packed Y0 U Y1 V with even width. Stride and length are in bytes. */
+int dm_ab_update_yuyv(dm_ab_detector *d,const uint8_t *data,size_t length,size_t stride,
+                      uint32_t elapsed_ms,uint8_t *mask);
 int dm_ab_moving(const dm_ab_detector *d);
 #ifdef __cplusplus
 }

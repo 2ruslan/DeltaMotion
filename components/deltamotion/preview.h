@@ -22,13 +22,14 @@ class PreviewFrame : public camera::CameraImage {
 class MotionCamera final : public camera::Camera {
  public:
   void configure(binary_sensor::BinarySensor *motion, unsigned idle, unsigned confirm,
-                 int threshold, bool boxes, int quality) {
+                 int threshold, bool boxes, int quality, bool color) {
     motion_ = motion;
     idle_ = idle;
     confirm_ = confirm;
     threshold_ = threshold;
     boxes_ = boxes;
     quality_ = quality;
+    color_ = color;
   }
   void setup() override;
   void loop() override;
@@ -47,7 +48,7 @@ class MotionCamera final : public camera::Camera {
   dm_ab_detector detector_{};
   unsigned idle_{400}, confirm_{100};
   int threshold_{4}, quality_{70};
-  bool boxes_{true}, previous_{false}, moving_{false}, valid_{false};
+  bool color_{false}, boxes_{true}, previous_{false}, moving_{false}, valid_{false};
   int64_t start_{0}, due_{0}, last_{0};
   std::atomic<uint8_t> pending_{0}, streams_{0};
   uint8_t request_{0};

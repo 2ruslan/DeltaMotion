@@ -15,10 +15,12 @@ static inline int rounded(int x,unsigned shift) {
     return (int)(((unsigned)(x+32768)+(1u<<(shift-1)))>>shift)-(32768>>shift);
 }
 
-int dm_ab_update(dm_ab_detector *d,const uint8_t *y,size_t length,size_t stride,
-                 uint32_t elapsed_ms,uint8_t *mask) {
-    if (!d || !y || !d->width || stride<d->width || length<d->width ||
-        (length-d->width)/stride < (size_t)d->height-1) return -1;
+static inline int update_plane(dm_ab_detector *d,const uint8_t *y,size_t length,size_t stride,
+                               uint32_t elapsed_ms,uint8_t *mask,unsigned step) {
+    if (!d || !y || !d->width) return -1;
+    size_t row_bytes=(size_t)d->width*step;
+    if (stride<row_bytes || length<row_bytes ||
+        (length-row_bytes)/stride < (size_t)d->height-1) return -1;
     if (mask) memset(mask,0,DM_AB_BYTES);
     int count=0;
     unsigned i=0,top=0;
@@ -28,8 +30,8 @@ int dm_ab_update(dm_ab_detector *d,const uint8_t *y,size_t length,size_t stride,
             unsigned right=(c*d->width+27)/28;
             uint32_t sum=0;
             for (unsigned row=top;row<bottom;row++) {
-                const uint8_t *p=y+row*stride+left;
-                for (unsigned x=left;x<right;x++) sum+=*p++;
+                const uint8_t *p=y+row*stride+left*step;
+                for (unsigned x=left;x<right;x++) sum+=p[(x-left)*step];
             }
             int v=(int)(sum/((bottom-top)*(right-left)))*16;
             left=right;
@@ -59,4 +61,16 @@ int dm_ab_update(dm_ab_detector *d,const uint8_t *y,size_t length,size_t stride,
     else if (d->streak<2) d->streak++;
     return count;
 }
+
+int dm_ab_update(dm_ab_detector *d,const uint8_t *y,size_t length,size_t stride,
+                 uint32_t elapsed_ms,uint8_t *mask) {
+    return update_plane(d,y,length,stride,elapsed_ms,mask,1);
+}
+
+int dm_ab_update_yuyv(dm_ab_detector *d,const uint8_t *data,size_t length,size_t stride,
+                      uint32_t elapsed_ms,uint8_t *mask) {
+    if (!d || (d->width & 1)) return -1;
+    return update_plane(d,data,length,stride,elapsed_ms,mask,2);
+}
+
 int dm_ab_moving(const dm_ab_detector *d) { return d && d->streak==2; }

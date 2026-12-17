@@ -52,7 +52,7 @@ void MotionCamera::setup() {
   cfg.xclk_freq_hz = 20000000;
   cfg.ledc_timer = LEDC_TIMER_0;
   cfg.ledc_channel = LEDC_CHANNEL_0;
-  cfg.pixel_format = PIXFORMAT_GRAYSCALE;
+  cfg.pixel_format = color_ ? PIXFORMAT_YUV422 : PIXFORMAT_GRAYSCALE;
   cfg.frame_size = FRAMESIZE_QVGA;
   cfg.fb_count = 2;
   cfg.fb_location = CAMERA_FB_IN_PSRAM;
@@ -92,7 +92,9 @@ void MotionCamera::capture_() {
   detect_us_ = jpeg_us_ = drawn_ = 0;
   camera_fb_t *fb = esp_camera_fb_get();
   if (!fb) return;
-  if (fb->format == PIXFORMAT_GRAYSCALE && fb->width == W && fb->height == H && fb->len == W * H) {
+  const unsigned stride = color_ ? 2 * W : W;
+  if (fb->buf && fb->format == (color_ ? PIXFORMAT_YUV422 : PIXFORMAT_GRAYSCALE) &&
+      fb->width == W && fb->height == H && fb->len == stride * H) {
     const int64_t t = esp_timer_get_time();
     if (!detector_.initialized) {
       dm_ab_init(&detector_, W, H);
@@ -101,8 +103,9 @@ void MotionCamera::capture_() {
     }
     uint8_t mask[DM_AB_BYTES];
     const int64_t ms = (t - start_) / 1000;
-    const int count = dm_ab_update(&detector_, fb->buf, fb->len, W,
-                                   ms > UINT32_MAX ? UINT32_MAX : uint32_t(ms), request_ && boxes_ ? mask : nullptr);
+    const auto update = color_ ? dm_ab_update_yuyv : dm_ab_update;
+    const int count = update(&detector_, fb->buf, fb->len, stride,
+                             ms > UINT32_MAX ? UINT32_MAX : uint32_t(ms), request_ && boxes_ ? mask : nullptr);
     const bool high = count >= threshold_;
     moving_ = high && previous_;
     due_ = t / 1000 + (high && !previous_ ? confirm_ : idle_);
@@ -110,9 +113,10 @@ void MotionCamera::capture_() {
     valid_ = count >= 0;
     const int64_t detected = esp_timer_get_time();
     detect_us_ = detected - t;
+    // Only explicit snapshots or active streams request JPEG output.
     if (request_ && valid_) {
       if (boxes_ && moving_)
-        drawn_ = draw_boxes(fb->buf, W, H, mask, reinterpret_cast<uint16_t *>(image_->data));
+        drawn_ = draw_boxes(fb->buf, W, H, mask, reinterpret_cast<uint16_t *>(image_->data), color_);
       image_->length = 0;
       image_->recipients = request_;
       jpeg_ready_ = frame2jpg_cb(fb, quality_, write_jpeg, image_.get()) &&

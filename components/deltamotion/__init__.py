@@ -31,6 +31,7 @@ CONFIG_SCHEMA = cv.All(
         cv.Optional("idle_interval", default="400ms"): interval,
         cv.Optional("confirm_interval", default="100ms"): interval,
         cv.Optional("threshold", default=4): cv.int_range(min=1, max=784),
+        cv.Optional("color", default=False): cv.boolean,
         cv.Optional("draw_boxes", default=True): cv.boolean,
         cv.Optional("quality", default=70): cv.int_range(min=30, max=90),
     }).extend(cv.COMPONENT_SCHEMA),
@@ -61,4 +62,4 @@ async def to_code(config):
     motion = await binary_sensor.new_binary_sensor(config["motion"])
     cg.add(var.configure(motion, config["idle_interval"].total_milliseconds,
                          config["confirm_interval"].total_milliseconds,
-                         config["threshold"], config["draw_boxes"], config["quality"]))
+                         config["threshold"], config["draw_boxes"], config["quality"], config["color"]))
