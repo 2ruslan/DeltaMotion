@@ -4,13 +4,39 @@
 
 DeltaMotion detects changes in a fixed camera view using an adaptive 28×28 background model. Cells with large changes learn more slowly after warm-up. The C99 library borrows an 8-bit grayscale or Y plane for one call and allocates no heap memory. Use one detector per stream. A stationary object can eventually become part of the background.
 
-[Arduino IDE](#arduino-ide) · [Android](#android) · [Python](#python) · [31-video benchmark](#cdnet-2014) · [ESP32-CAM](#esp32-cam)
+[Arduino IDE](#arduino-ide) · [ESPHome](#esphome) · [Android](#android) · [Python](#python) · [31-video benchmark](#cdnet-2014) · [ESP32-CAM](#esp32-cam)
 
 ## Arduino IDE
 
 Install [DeltaMotion 0.1.0 ZIP](https://github.com/2ruslan/DeltaMotion/archive/refs/tags/0.1.0.zip) via **Sketch → Include Library → Add .ZIP Library**. Include `<DeltaMotion.h>` in your sketch. The [Basic](examples/Basic/Basic.ino) example runs without a camera.
 
 For [ESP32Camera](examples/ESP32Camera/ESP32Camera.ino), install **esp32 by Espressif Systems** (tested with 3.2.0), select **AI Thinker ESP32-CAM** with PSRAM, then open **File → Examples → DeltaMotion → ESP32Camera**. Other boards need a different pin map. After uploading, open Serial Monitor at **115200 baud**. The sketch processes 320×240 grayscale frames locally. It prints the changed cell count and confirmed motion state. No Wi-Fi is required.
+
+## ESPHome
+
+The [AI Thinker ESP32-CAM example](esphome/esp32-cam.yaml) exposes **Camera Motion** to Home Assistant over the encrypted ESPHome API. Raw frames stay on the board. This configuration requires PSRAM and does not provide a JPEG stream.
+
+1. Copy the YAML into ESPHome. Set `wifi_ssid`, `wifi_password` and the node's unique `api_encryption_key` in `secrets.yaml`.
+2. Validate and install the firmware. Add the device through the ESPHome integration in Home Assistant.
+3. For an existing node, keep its network and API settings. Set `internal: true`, `pixel_format: grayscale`, `jpeg_quality: 0` and `max_framerate: 10 fps` on your `esp32_camera`. Merge the sections below, replacing `cam` with its ID.
+
+```yaml
+external_components:
+  - source: github://2ruslan/DeltaMotion@main
+    components: [deltamotion]
+
+binary_sensor:
+  - platform: deltamotion
+    camera_id: cam
+    name: "Camera Motion"
+    idle_interval: 400ms
+    confirm_interval: 100ms
+    threshold: 4
+```
+
+The camera runs continuously. The detector samples the next frame after the interval expires. Two consecutive samples with at least four changed cells confirm motion. The first positive schedules a faster confirmation. One negative turns motion off. Use the standard `delayed_off` binary sensor filter to hold the signal longer. Lowering `threshold` (1–784 cells) increases sensitivity. After three seconds without frames the state becomes unknown. The next valid frame initializes a fresh background.
+
+Compiled with ESPHome 2026.12.0 and ESP-IDF 6.1.1. The Arduino measurements below exclude ESPHome and networking. For local development use `source: ../components` in the example and run `python tests/test_esphome.py` with ESPHome installed. The test checks the configuration and verifies that the bundled AB1 Slow sources match `src/`.
 
 ## Android
 

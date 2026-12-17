@@ -1,0 +1,55 @@
+# AI Thinker ESP32-CAM, OV2640, PSRAM. Add the three keys to secrets.yaml.
+esphome:
+  name: deltamotion-cam
+
+esp32:
+  board: esp32cam
+  framework:
+    type: esp-idf
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+logger:
+psram:
+i2c:
+  id: camera_bus
+  sda: GPIO26
+  scl: GPIO27
+  scan: false
+
+esp32_camera:
+  id: cam
+  internal: true
+  external_clock:
+    pin: GPIO0
+    frequency: 20MHz
+  i2c_id: camera_bus
+  data_pins: [GPIO5, GPIO18, GPIO19, GPIO21, GPIO36, GPIO39, GPIO34, GPIO35]
+  vsync_pin: GPIO25
+  href_pin: GPIO23
+  pixel_clock_pin: GPIO22
+  power_down_pin: GPIO32
+  resolution: 320x240
+  pixel_format: grayscale
+  jpeg_quality: 0
+  frame_buffer_count: 2
+  max_framerate: 10 fps
+  idle_framerate: 0 fps
+
+external_components:
+  - source: github://2ruslan/DeltaMotion@main
+    components: [deltamotion]
+
+binary_sensor:
+  - platform: deltamotion
+    camera_id: cam
+    name: "Camera Motion"
+    idle_interval: 400ms
+    confirm_interval: 100ms
+    threshold: 4

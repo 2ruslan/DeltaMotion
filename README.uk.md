@@ -4,13 +4,39 @@
 
 Бібліотека C99 для нерухомої камери. Детектор ділить кадр на 28×28 комірок і веде для кожної середню яскравість та відхилення. Після прогріву комірки зі змінами оновлюють фон у чотири рази повільніше. Нерухомий об’єкт з часом може стати частиною фону.
 
-[Arduino IDE](#arduino-ide) · [Android](#android) · [Python](#python) · [Порівняння на 31 відео](#cdnet-2014) · [ESP32-CAM](#esp32-cam)
+[Arduino IDE](#arduino-ide) · [ESPHome](#esphome) · [Android](#android) · [Python](#python) · [Порівняння на 31 відео](#cdnet-2014) · [ESP32-CAM](#esp32-cam)
 
 ## Arduino IDE
 
 Завантажте [DeltaMotion 0.1.0 ZIP](https://github.com/2ruslan/DeltaMotion/archive/refs/tags/0.1.0.zip) і виберіть **Sketch → Include Library → Add .ZIP Library**. У скетчі підключіть `<DeltaMotion.h>`. Приклад [Basic](examples/Basic/Basic.ino) працює без камери.
 
 Для [ESP32Camera](examples/ESP32Camera/ESP32Camera.ino) встановіть **esp32 by Espressif Systems** (перевірено з 3.2.0), виберіть **AI Thinker ESP32-CAM** із PSRAM і відкрийте **File → Examples → DeltaMotion → ESP32Camera**. Для інших плат змініть призначення контактів. Після прошивання відкрийте Serial Monitor на **115200 бод**. Скетч локально обробляє сірі кадри 320×240 та виводить кількість змінених комірок і підтверджений стан руху. Wi-Fi не потрібен.
+
+## ESPHome
+
+[Готовий YAML для AI Thinker ESP32-CAM](esphome/esp32-cam.yaml) додає до Home Assistant датчик **Camera Motion** через зашифрований API ESPHome. Кадри залишаються на платі. Камера працює у відтінках сірого без трансляції JPEG. Потрібна PSRAM.
+
+1. Скопіюйте YAML в ESPHome. У `secrets.yaml` задайте `wifi_ssid`, `wifi_password` та унікальний ключ шифрування API пристрою `api_encryption_key`.
+2. Перевірте конфігурацію, встановіть прошивку й додайте пристрій через інтеграцію ESPHome у Home Assistant.
+3. Якщо пристрій уже налаштовано, збережіть свої параметри мережі й API. Для `esp32_camera` задайте `internal: true`, `pixel_format: grayscale`, `jpeg_quality: 0` і `max_framerate: 10 fps`. Додайте наведені нижче секції та замініть `cam` на ідентифікатор своєї камери.
+
+```yaml
+external_components:
+  - source: github://2ruslan/DeltaMotion@main
+    components: [deltamotion]
+
+binary_sensor:
+  - platform: deltamotion
+    camera_id: cam
+    name: "Camera Motion"
+    idle_interval: 400ms
+    confirm_interval: 100ms
+    threshold: 4
+```
+
+Камера постійно оновлює кадри. Детектор обробляє найближчий кадр після заданого інтервалу. Два послідовні виміри зі змінами щонайменше у чотирьох комірках підтверджують рух. Перший позитивний вимір прискорює наступну перевірку. Один негативний вимір вимикає датчик. Щоб довше утримувати сигнал, додайте стандартний фільтр `delayed_off`. Менший поріг `threshold` (1–784 комірки) підвищує чутливість. Якщо кадрів немає понад три секунди, стан стає невідомим. Після відновлення камери детектор заново ініціалізує фон.
+
+Збірку перевірено з ESPHome 2026.12.0 та ESP-IDF 6.1.1. Вимірювання Arduino нижче не враховують ESPHome та мережу. Для локальної розробки вкажіть `source: ../components` у прикладі й запустіть `python tests/test_esphome.py` у середовищі з ESPHome. Тест перевіряє конфігурацію та відповідність коду AB1 Slow у компоненті файлам із `src/`.
 
 ## Android
 

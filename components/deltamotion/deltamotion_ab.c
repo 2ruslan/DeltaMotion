@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+#include "deltamotion_ab.h"
+#include <string.h>
+
+int dm_ab_init(dm_ab_detector *d,unsigned w,unsigned h) {
+    if (!d || w<28 || h<28 || w>16384 || h>16384) return -1;
+    memset(d,0,sizeof *d);
+    d->width=(uint16_t)w; d->height=(uint16_t)h;
+    return 0;
+}
+
+/* Exact floor((x+rate/2)/rate), including negative values, without
+ * depending on signed right shift. Q4 inputs stay within +/-16320. */
+static inline int rounded(int x,unsigned shift) {
+    return (int)(((unsigned)(x+32768)+(1u<<(shift-1)))>>shift)-(32768>>shift);
+}
+
+int dm_ab_update(dm_ab_detector *d,const uint8_t *y,size_t length,size_t stride,
+                 uint32_t elapsed_ms,uint8_t *mask) {
+    if (!d || !y || !d->width || stride<d->width || length<d->width ||
+        (length-d->width)/stride < (size_t)d->height-1) return -1;
+    if (mask) memset(mask,0,DM_AB_BYTES);
+    int count=0;
+    unsigned i=0,top=0;
+    for (unsigned r=1;r<=DM_AB_SIDE;r++) {
+        unsigned bottom=(r*d->height+27)/28,left=0;
+        for (unsigned c=1;c<=DM_AB_SIDE;c++,i++) {
+            unsigned right=(c*d->width+27)/28;
+            uint32_t sum=0;
+            for (unsigned row=top;row<bottom;row++) {
+                const uint8_t *p=y+row*stride+left;
+                for (unsigned x=left;x<right;x++) sum+=*p++;
+            }
+            int v=(int)(sum/((bottom-top)*(right-left)))*16;
+            left=right;
+            if (!d->initialized) {
+                /* Include the initial zero residual in the deviation estimate. */
+                d->mean[i]=(uint16_t)v; d->dev[i]=(uint16_t)(elapsed_ms<2400?56:62);
+                continue;
+            }
+            int diff=v-d->mean[i],absdiff=diff<0?-diff:diff;
+            int limit=d->dev[i]*4;
+            if (limit<192) limit=192;
+            int changed=absdiff>=limit;
+            if (changed) {
+                if (mask) mask[i>>3]|=(uint8_t)(1u<<(i&7));
+                count++;
+                absdiff=limit;
+                diff=diff<0?-limit:limit;
+            }
+            unsigned shift=elapsed_ms<2400?3:(changed?7:5);
+            d->mean[i]=(uint16_t)(d->mean[i]+rounded(diff,shift));
+            d->dev[i]=(uint16_t)(d->dev[i]+rounded(absdiff-d->dev[i],shift));
+        }
+        top=bottom;
+    }
+    d->initialized=1;
+    if (count<DM_AB_THRESHOLD) d->streak=0;
+    else if (d->streak<2) d->streak++;
+    return count;
+}
+int dm_ab_moving(const dm_ab_detector *d) { return d && d->streak==2; }

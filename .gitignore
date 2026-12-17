@@ -6,3 +6,6 @@
 *.dll
 *.lib
 *.exp
+__pycache__/
+.esphome/
+secrets.yaml
