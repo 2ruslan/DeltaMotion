@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import esphome.codegen as cg
 from esphome.components import binary_sensor, esp32_camera
-from esphome.components.const import CONF_JPEG_QUALITY, CONF_PIXEL_FORMAT
 import esphome.config_validation as cv
 from esphome.const import DEVICE_CLASS_MOTION
 import esphome.final_validate as fv
@@ -33,7 +32,7 @@ def validate_camera(config):
     cam = fv.get_declaring_config(config["camera_id"])
     if not cam.get("internal", False):
         raise cv.Invalid("Set internal: true on esp32_camera to keep raw frames off the API")
-    if cam[CONF_PIXEL_FORMAT] != "GRAYSCALE" or cam[CONF_JPEG_QUALITY] != 0:
+    if cam["pixel_format"] != "GRAYSCALE" or cam["jpeg_quality"] != 0:
         raise cv.Invalid("DeltaMotion requires pixel_format: grayscale and jpeg_quality: 0")
     if config["confirm_interval"] > config["idle_interval"]:
         raise cv.Invalid("confirm_interval must not exceed idle_interval")
