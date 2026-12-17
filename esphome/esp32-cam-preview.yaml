@@ -1,0 +1,35 @@
+# AI Thinker ESP32-CAM with OV2640 and PSRAM. Replaces esp32_camera.
+esphome:
+  name: deltamotion-cam
+
+esp32:
+  board: esp32cam
+  framework:
+    type: esp-idf
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+logger:
+psram:
+
+external_components:
+  - source: github://2ruslan/DeltaMotion@main
+    refresh: always
+    components: [deltamotion]
+
+deltamotion:
+  id: cam
+  name: "DeltaMotion Camera"
+  motion:
+    name: "Camera Motion"
+  idle_interval: 400ms
+  confirm_interval: 100ms
+  threshold: 4
+  draw_boxes: true
+  quality: 70

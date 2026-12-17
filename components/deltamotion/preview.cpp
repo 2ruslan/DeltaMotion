@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+#include "preview.h"
+#ifdef USE_DM_PREVIEW
+#include "overlay.h"
+#include "esphome/core/log.h"
+#include <esp_camera.h>
+#include <esp_timer.h>
+#include <esp_heap_caps.h>
+#include <img_converters.h>
+
+namespace esphome::deltamotion {
+static const char *const TAG = "deltamotion";
+static constexpr size_t CAPACITY = 48 * 1024;
+static constexpr unsigned W = 320, H = 240;
+
+class Reader final : public camera::CameraImageReader {
+ public:
+  void set_image(std::shared_ptr<camera::CameraImage> image) override {
+    image_ = std::move(image);
+    pos_ = 0;
+  }
+  size_t available() const override { return image_ ? image_->get_data_length() - pos_ : 0; }
+  uint8_t *peek_data_buffer() override { return image_ ? image_->get_data_buffer() + pos_ : nullptr; }
+  void consume_data(size_t n) override { pos_ += std::min(n, available()); }
+  void return_image() override { image_.reset(); }
+ private:
+  std::shared_ptr<camera::CameraImage> image_;
+  size_t pos_{0};
+};
+
+camera::CameraImageReader *MotionCamera::create_image_reader() { return new Reader(); }
+
+void MotionCamera::start_stream(camera::CameraRequester r) {
+  streams_ |= 1U << r;
+  for (auto *listener : listeners_) listener->on_stream_start();
+}
+void MotionCamera::stop_stream(camera::CameraRequester r) {
+  streams_ &= ~(1U << r);
+  for (auto *listener : listeners_) listener->on_stream_stop();
+}
+
+void MotionCamera::setup() {
+  camera_config_t cfg{};
+  cfg.pin_pwdn = 32;
+  cfg.pin_reset = -1;
+  cfg.pin_xclk = 0;
+  cfg.pin_sccb_sda = 26;
+  cfg.pin_sccb_scl = 27;
+  cfg.pin_d0 = 5; cfg.pin_d1 = 18; cfg.pin_d2 = 19; cfg.pin_d3 = 21;
+  cfg.pin_d4 = 36; cfg.pin_d5 = 39; cfg.pin_d6 = 34; cfg.pin_d7 = 35;
+  cfg.pin_vsync = 25; cfg.pin_href = 23; cfg.pin_pclk = 22;
+  cfg.xclk_freq_hz = 20000000;
+  cfg.ledc_timer = LEDC_TIMER_0;
+  cfg.ledc_channel = LEDC_CHANNEL_0;
+  cfg.pixel_format = PIXFORMAT_GRAYSCALE;
+  cfg.frame_size = FRAMESIZE_QVGA;
+  cfg.fb_count = 2;
+  cfg.fb_location = CAMERA_FB_IN_PSRAM;
+  cfg.grab_mode = CAMERA_GRAB_LATEST;
+  image_ = std::make_shared<PreviewFrame>();
+  image_->data = static_cast<uint8_t *>(heap_caps_malloc(CAPACITY, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+  if (!image_->data || esp_camera_init(&cfg) != ESP_OK) {
+    ESP_LOGE(TAG, "Camera or PSRAM initialization failed");
+    image_.reset();
+    mark_failed();
+    return;
+  }
+  if (xTaskCreatePinnedToCore(worker_, "dm_cam", 6144, this, 1, &worker_handle_, 1) != pdPASS) {
+    ESP_LOGE(TAG, "Camera task allocation failed");
+    esp_camera_deinit();
+    image_.reset();
+    mark_failed();
+    return;
+  }
+  last_ = esp_timer_get_time() / 1000;
+}
+
+static size_t write_jpeg(void *arg, size_t offset, const void *data, size_t len) {
+  auto *frame = static_cast<PreviewFrame *>(arg);
+  if (offset > CAPACITY || len > CAPACITY - offset || (!data && len)) {
+    frame->length = CAPACITY + 1;
+    return 0;
+  }
+  if (frame->length > CAPACITY) return 0;
+  if (len) memcpy(frame->data + offset, data, len);
+  frame->length = offset + len;
+  return len;
+}
+
+void MotionCamera::capture_() {
+  valid_ = jpeg_ready_ = false;
+  detect_us_ = jpeg_us_ = drawn_ = 0;
+  camera_fb_t *fb = esp_camera_fb_get();
+  if (!fb) return;
+  if (fb->format == PIXFORMAT_GRAYSCALE && fb->width == W && fb->height == H && fb->len == W * H) {
+    const int64_t t = esp_timer_get_time();
+    if (!detector_.initialized) {
+      dm_ab_init(&detector_, W, H);
+      start_ = t;
+      previous_ = false;
+    }
+    uint8_t mask[DM_AB_BYTES];
+    const int64_t ms = (t - start_) / 1000;
+    const int count = dm_ab_update(&detector_, fb->buf, fb->len, W,
+                                   ms > UINT32_MAX ? UINT32_MAX : uint32_t(ms), request_ && boxes_ ? mask : nullptr);
+    const bool high = count >= threshold_;
+    moving_ = high && previous_;
+    due_ = t / 1000 + (high && !previous_ ? confirm_ : idle_);
+    previous_ = high;
+    valid_ = count >= 0;
+    const int64_t detected = esp_timer_get_time();
+    detect_us_ = detected - t;
+    if (request_ && valid_) {
+      if (boxes_ && moving_)
+        drawn_ = draw_boxes(fb->buf, W, H, mask, reinterpret_cast<uint16_t *>(image_->data));
+      image_->length = 0;
+      image_->recipients = request_;
+      jpeg_ready_ = frame2jpg_cb(fb, quality_, write_jpeg, image_.get()) &&
+                    image_->length >= 4 && image_->length <= CAPACITY;
+      jpeg_us_ = esp_timer_get_time() - detected;
+    }
+  }
+  esp_camera_fb_return(fb);
+}
+
+void MotionCamera::worker_(void *arg) {
+  auto *self = static_cast<MotionCamera *>(arg);
+  for (;;) {
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    if (self->phase_.load() == CAPTURING) {
+      self->capture_();
+      self->phase_.store(COMPLETE);
+    }
+  }
+}
+
+void MotionCamera::loop() {
+  const int64_t now = esp_timer_get_time() / 1000;
+  const Phase phase = phase_.load();
+  if (!timed_out_ && now - last_ > 3000) {
+    timed_out_ = true;
+    status_set_warning("Camera timeout");
+    motion_->invalidate_state();
+  }
+  if (phase == CAPTURING) return;
+  if (phase == COMPLETE) {
+    if (!valid_ || timed_out_) {
+      pending_ |= request_;
+      motion_->invalidate_state();
+      detector_.initialized = 0;
+      status_set_warning("No camera frame");
+      due_ = now + 100;
+      timed_out_ = false;
+      last_ = now;
+    } else {
+      last_ = now;
+      motion_->publish_state(moving_);
+      if (jpeg_ready_) {
+        for (auto *listener : listeners_) listener->on_camera_image(image_);
+      }
+      if (request_ && !jpeg_ready_) {
+        status_set_warning("JPEG encoding failed");
+        pending_ |= request_;
+      } else {
+        status_clear_warning();
+      }
+      ESP_LOGV(TAG, "Motion %u boxes %u detector %u us preview %u us", moving_, drawn_, detect_us_, jpeg_us_);
+    }
+    phase_.store(READY);
+  }
+  if (now < due_) return;
+  // Never overwrite bytes held by a slow API client. Detection continues.
+  request_ = image_.use_count() == 1 ? (pending_.exchange(0) | streams_.load()) : 0;
+  phase_.store(CAPTURING);
+  xTaskNotifyGive(worker_handle_);
+}
+}  // namespace esphome::deltamotion
+#endif

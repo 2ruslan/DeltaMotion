@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+#include "esphome/core/defines.h"
+#ifndef USE_DM_PREVIEW
 #pragma once
 
 #include "esphome/components/binary_sensor/binary_sensor.h"
@@ -30,3 +32,4 @@ class DeltaMotion final : public binary_sensor::BinarySensor,
 };
 
 }  // namespace esphome::deltamotion
+#endif

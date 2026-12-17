@@ -14,6 +14,14 @@ For [ESP32Camera](examples/ESP32Camera/ESP32Camera.ino), install **esp32 by Espr
 
 ## ESPHome
 
+### Live camera with motion boxes
+
+Use [esp32-cam-preview.yaml](esphome/esp32-cam-preview.yaml) for an AI Thinker ESP32-CAM with OV2640 and PSRAM. Keep your node name, network, API key and existing OTA settings. The top-level `deltamotion:` section owns the camera and the detection sensor. Remove the previous `esp32_camera:`, its dedicated camera I²C bus and the `platform: deltamotion` sensor when switching. This mode uses the fixed AI Thinker pins and ESP-IDF.
+
+Home Assistant exposes **DeltaMotion Camera** and **Camera Motion**. Open the live view to request JPEG frames. The camera samples at 320×240 grayscale every 400 ms and confirms a change after 100 ms. On confirmed motion, each group of adjacent changed cells gets a black and white outline (up to 32 groups). Boxes indicate changes in the image, not recognized people. Set `draw_boxes: false` for a clean preview. JPEG quality ranges from 30 to 90. Sending frames is optional and only happens on request. A slow reader may skip frames while detection continues.
+
+### Motion sensor only
+
 The [AI Thinker ESP32-CAM example](esphome/esp32-cam.yaml) exposes **Camera Motion** to Home Assistant over the encrypted ESPHome API. Raw frames stay on the board. This configuration requires PSRAM and does not provide a JPEG stream.
 
 1. Copy the YAML into ESPHome. Set `wifi_ssid`, `wifi_password` and the node's unique `api_encryption_key` in `secrets.yaml`.

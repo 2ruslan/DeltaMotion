@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+#include "esphome/core/defines.h"
+#ifndef USE_DM_PREVIEW
 #include "deltamotion.h"
 #include <esp_timer.h>
 
@@ -56,3 +58,4 @@ void DeltaMotion::on_camera_image(const std::shared_ptr<camera::CameraImage> &im
 }
 
 }  // namespace esphome::deltamotion
+#endif
