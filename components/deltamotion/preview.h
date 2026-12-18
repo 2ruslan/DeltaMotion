@@ -6,6 +6,7 @@
 #include "esphome/components/binary_sensor/binary_sensor.h"
 #include "deltamotion_ab.h"
 #include <atomic>
+#include "jpeg_control.h"
 
 namespace esphome::deltamotion {
 class PreviewFrame : public camera::CameraImage {
@@ -29,6 +30,7 @@ class MotionCamera final : public camera::Camera {
     threshold_ = threshold;
     boxes_ = boxes;
     quality_ = quality;
+    jpeg_.current = quality;
     color_ = color;
   }
   void setup() override;
@@ -57,6 +59,8 @@ class MotionCamera final : public camera::Camera {
   TaskHandle_t worker_handle_{nullptr};
   bool jpeg_ready_{false}, timed_out_{false};
   uint32_t detect_us_{0}, jpeg_us_{0};
+  JpegQuality jpeg_{};
+  unsigned stack_min_{6144};
   unsigned drawn_{0};
 };
 }  // namespace esphome::deltamotion

@@ -22,6 +22,10 @@ Use [esp32-cam-preview.yaml](esphome/esp32-cam-preview.yaml) for an AI Thinker E
 
 Home Assistant exposes **DeltaMotion Camera** and **Camera Motion**. Open the live view to request JPEG frames. In grayscale mode the camera samples at 320×240 every 400 ms and confirms a change after 100 ms. On confirmed motion, each group of adjacent changed cells gets a black and white outline (up to 32 groups). Boxes indicate changes in the image, not recognized people. Set `draw_boxes: false` for a clean preview. JPEG quality ranges from 30 to 90. Sending frames is optional and only happens on request. A slow reader may skip frames while detection continues.
 
+For the combined camera, `quality` sets the starting value and ceiling (30–90, default 70). If a JPEG exceeds 48 KiB, the encoder drops quality by 15 points per overflow, clamping the result to 30–60. It retries the same frame at most once. An incomplete image is discarded and detection continues. After 16 consecutive images at or below 80% of capacity, quality rises by 5 points up to the ceiling.
+
+The ESPHome log reports new minimum free stack values for the 6144-byte `dm_cam` task at INFO and warns when the minimum first falls below 1024 bytes. DEBUG shows JPEG overflows and the next quality setting. These diagnostics require no extra YAML.
+
 ### Motion sensor only
 
 The [AI Thinker ESP32-CAM example](esphome/esp32-cam.yaml) exposes **Camera Motion** to Home Assistant over the encrypted ESPHome API. Raw frames stay on the board. This configuration requires PSRAM and does not provide a JPEG stream.

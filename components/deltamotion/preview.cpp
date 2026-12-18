@@ -75,18 +75,6 @@ void MotionCamera::setup() {
   last_ = esp_timer_get_time() / 1000;
 }
 
-static size_t write_jpeg(void *arg, size_t offset, const void *data, size_t len) {
-  auto *frame = static_cast<PreviewFrame *>(arg);
-  if (offset > CAPACITY || len > CAPACITY - offset || (!data && len)) {
-    frame->length = CAPACITY + 1;
-    return 0;
-  }
-  if (frame->length > CAPACITY) return 0;
-  if (len) memcpy(frame->data + offset, data, len);
-  frame->length = offset + len;
-  return len;
-}
-
 void MotionCamera::capture_() {
   valid_ = jpeg_ready_ = false;
   detect_us_ = jpeg_us_ = drawn_ = 0;
@@ -117,10 +105,11 @@ void MotionCamera::capture_() {
     if (request_ && valid_) {
       if (boxes_ && moving_)
         drawn_ = draw_boxes(fb->buf, W, H, mask, reinterpret_cast<uint16_t *>(image_->data), color_);
-      image_->length = 0;
       image_->recipients = request_;
-      jpeg_ready_ = frame2jpg_cb(fb, quality_, write_jpeg, image_.get()) &&
-                    image_->length >= 4 && image_->length <= CAPACITY;
+      image_->length = jpeg_.encode(image_->data, CAPACITY, quality_, [fb](uint8_t quality, JpegSink &sink) {
+        return frame2jpg_cb(fb, quality, JpegSink::write, &sink);
+      });
+      jpeg_ready_ = image_->length != 0;
       jpeg_us_ = esp_timer_get_time() - detected;
     }
   }
@@ -148,6 +137,16 @@ void MotionCamera::loop() {
   }
   if (phase == CAPTURING) return;
   if (phase == COMPLETE) {
+    // ESP-IDF reports the lifetime minimum free stack in bytes.
+    const unsigned available = uxTaskGetStackHighWaterMark(worker_handle_);
+    if (available < stack_min_) {
+      const bool low = available < 1024 && stack_min_ >= 1024;
+      stack_min_ = available;
+      if (low)
+        ESP_LOGW(TAG, "Low dm_cam stack: %u bytes free", available);
+      else
+        ESP_LOGI(TAG, "dm_cam minimum free stack: %u of 6144 bytes", available);
+    }
     if (!valid_ || timed_out_) {
       pending_ |= request_;
       motion_->invalidate_state();
@@ -159,6 +158,9 @@ void MotionCamera::loop() {
     } else {
       last_ = now;
       motion_->publish_state(moving_);
+      if (request_ && jpeg_.overflows) {
+        ESP_LOGD(TAG, "JPEG overflow x%u, last quality %u, next %u", jpeg_.overflows, jpeg_.used, jpeg_.current);
+      }
       if (jpeg_ready_) {
         for (auto *listener : listeners_) listener->on_camera_image(image_);
       }
