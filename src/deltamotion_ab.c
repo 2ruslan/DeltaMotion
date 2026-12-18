@@ -15,6 +15,10 @@ static inline int rounded(int x,unsigned shift) {
     return (int)(((unsigned)(x+32768)+(1u<<(shift-1)))>>shift)-(32768>>shift);
 }
 
+/* Keep step constant inside the pixel loop even with size optimization. */
+#if defined(__GNUC__)
+__attribute__((always_inline))
+#endif
 static inline int update_plane(dm_ab_detector *d,const uint8_t *y,size_t length,size_t stride,
                                uint32_t elapsed_ms,uint8_t *mask,unsigned step) {
     if (!d || !y || !d->width) return -1;
@@ -31,7 +35,12 @@ static inline int update_plane(dm_ab_detector *d,const uint8_t *y,size_t length,
             uint32_t sum=0;
             for (unsigned row=top;row<bottom;row++) {
                 const uint8_t *p=y+row*stride+left*step;
-                for (unsigned x=left;x<right;x++) sum+=p[(x-left)*step];
+                unsigned x=0, width=right-left;
+                for (;x+4<=width;x+=4) {
+                    const uint8_t *q=p+x*step;
+                    sum+=q[0]+q[step]+q[2*step]+q[3*step];
+                }
+                for (;x<width;x++) sum+=p[x*step];
             }
             int v=(int)(sum/((bottom-top)*(right-left)))*16;
             left=right;
