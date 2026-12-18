@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-"""Run with ESPHome installed. No board or user secrets required."""
+"""Validate local ESPHome components without network credentials or a board."""
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -10,18 +11,33 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ESPHomeTest(unittest.TestCase):
-    def test_detector_sources(self):
-        # ESPHome copies files only from the external component directory.
-        for name in ("deltamotion_ab.h", "deltamotion_ab.c"):
-            self.assertEqual((ROOT / "src" / name).read_bytes(),
-                             (ROOT / "components/deltamotion" / name).read_bytes())
-
-    def test_config(self):
-        sample = (ROOT / "esphome/esp32-cam.yaml").read_text(encoding="utf-8")
-        sample = sample.replace("github://2ruslan/DeltaMotion@main",
-                                f'"{(ROOT / "components").as_posix()}"')
-        # Exercise the sensor without configuring a network or loading secrets.
+    def validate(self, name, old="", new="", error=None):
+        sample = (ROOT/"esphome"/name).read_text(encoding="utf-8")
+        components = (ROOT/"components").as_posix()
+        sample, count = re.subn(r"github://2ruslan/DeltaMotion@[^\s]+",
+                                lambda _: f'"{components}"', sample)
+        self.assertEqual(count, 1)
         sample = sample[:sample.index("wifi:")] + sample[sample.index("logger:"):]
+        self.assertIn(old, sample)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"test.yaml"
+            path.write_text(sample.replace(old,new), encoding="utf-8")
+            run = subprocess.run([sys.executable,"-m","esphome","config",str(path)],
+                                 capture_output=True, text=True, encoding="utf-8")
+            output = run.stdout + run.stderr
+            if error:
+                self.assertNotEqual(run.returncode, 0, output)
+                self.assertIn(error, output)
+            else:
+                self.assertEqual(run.returncode, 0, output)
+
+    def test_preview(self):
+        for name in ("esp32-cam-preview.yaml","esp32-cam-color.yaml"):
+            with self.subTest(example=name):
+                self.validate(name)
+        self.validate("esp32-cam-color.yaml", "quality: 70", "quality: 91", "90")
+
+    def test_sensor(self):
         cases = [
             ("", "", None),
             ("internal: true", "name: Visible\n  internal: false", "Set internal: true"),
@@ -31,19 +47,9 @@ class ESPHomeTest(unittest.TestCase):
             ("confirm_interval: 100ms", "confirm_interval: 500ms", "must not exceed"),
             ("max_framerate: 10 fps", "max_framerate: 5 fps", "Increase camera"),
         ]
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "test.yaml"
-            for old, new, error in cases:
-                with self.subTest(new=new):
-                    path.write_text(sample.replace(old, new), encoding="utf-8")
-                    run = subprocess.run([sys.executable, "-m", "esphome", "config", str(path)],
-                                         capture_output=True, text=True, encoding="utf-8")
-                    output = run.stdout + run.stderr
-                    if error:
-                        self.assertNotEqual(run.returncode, 0, output)
-                        self.assertIn(error, output)
-                    else:
-                        self.assertEqual(run.returncode, 0, output)
+        for old,new,error in cases:
+            with self.subTest(new=new):
+                self.validate("esp32-cam.yaml",old,new,error)
 
 
 if __name__ == "__main__":

@@ -8,6 +8,19 @@ from deltamotion import DeltaMotion
 
 
 class MotionTest(unittest.TestCase):
+    def test_numpy(self):
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest("optional NumPy is not installed")
+        d = DeltaMotion(28, 28)
+        frame = np.full((28, 32), 100, dtype=np.uint8)
+        mask = np.zeros(98, dtype=np.uint8)
+        self.assertEqual(d.update(frame, 32, 0, mask), 0)
+        frame[0, :4] = 200
+        self.assertEqual(d.update(frame, 32, 2400, mask), 4)
+        self.assertEqual(mask[0], 15)
+
     def test_stride_and_confirmation(self):
         detector = DeltaMotion(28, 28)
         frame = bytearray([100]) * (28 * 32)
