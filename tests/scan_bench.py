@@ -64,7 +64,7 @@ for name in ['update','update_yuyv']:
         header+=f'int v{n}_{name}(dm_ab_detector*,const uint8_t*,size_t,size_t,uint32_t,uint8_t*);\n'
     header+=f'static update_fn const {name}_list[]={{'+','.join(f'v{n}_{name}' for n in range(16))+'};\n'
 (out/'variants.h').write_text(header+'#ifdef __cplusplus\n}\n#endif\n')
-mem=(root/'tests/MemoryBench/MemoryBench.ino').read_text()
+mem=(root/'extras/MemoryBench/MemoryBench.ino').read_text()
 cam=mem[mem.index('static bool startCamera'):mem.index('void setup()')]
 sketch=(mem[:mem.index('static dm_ab_detector')]+cam+r'''
 #include "variants.h"

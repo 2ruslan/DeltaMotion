@@ -23,6 +23,6 @@ In a separate Python 3.12 environment with ESPHome 2026.12.0, run `python tests/
 
 ## Optional ESP32-CAM benchmark
 
-MemoryBench/MemoryBench.ino targets AI Thinker ESP32-CAM with PSRAM, Arduino-ESP32 3.2.0. Serial output is numeric at 115200 baud. It requires one contiguous 76,800-byte internal buffer and two independent detector states. The same camera frame and timestamp go to both detectors in alternating order. The sketch stops after 128 frames or a mismatch. It transmits no images.
+[MemoryBench](../extras/MemoryBench/MemoryBench.ino) targets AI Thinker ESP32-CAM with PSRAM, Arduino-ESP32 3.2.0. Serial output is numeric at 115200 baud. It requires one contiguous 76,800-byte internal buffer and two independent detector states. The same camera frame and timestamp go to both detectors in alternating order. The sketch stops after 128 frames or a mismatch. It transmits no images.
 
 Exclude samples before 2400 ms. Compare medians and p95 separately by ps_first, then compare ps_us against dram_us and total_dram_us (including copy_us). Verify match=1 for every frame. A faster internal update alone does not establish a benefit for the entire pipeline.
