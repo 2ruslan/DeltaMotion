@@ -54,6 +54,20 @@ The camera runs continuously. The detector samples the next frame after the inte
 
 Compiled with ESPHome 2026.12.0 and ESP-IDF 6.1.1. The Arduino measurements below exclude ESPHome and networking. For local development use `source: ../components` in the example and run `python tests/test_esphome.py` with ESPHome installed. The test checks the configuration and verifies that the bundled AB1 Slow sources match `src/`.
 
+### Diagnostics and background reset
+
+With `logger.level: DEBUG`, ESPHome prints the DeltaMotion version, grid, intervals and threshold at startup. Combined preview also reports the pixel format, GPIO map, JPEG limit and worker stack. To relearn a scene after moving the camera, add this optional top-level button to the preview example.
+
+```yaml
+button:
+  - platform: template
+    name: "Relearn camera background"
+    on_press:
+      - lambda: 'id(cam).reset_detector();'
+```
+
+For the sensor-only example use `id(motion_detector).reset_detector();` instead. Call from an ESPHome automation on the main loop. Preview waits for the current capture to finish. Motion becomes unknown until the next valid frame sets a new baseline. Warm-up restarts and no reboot is needed.
+
 ## Android
 
 Copy [DeltaMotion.java](android/deltamotion/DeltaMotion.java) into `app/src/main/java/deltamotion/`. The Java implementation needs no JNI. Reuse the detector and the camera buffers. The following example assumes tightly packed NV21.
@@ -91,6 +105,8 @@ def sample(gray, elapsed_ms):
 Both ports matched C on all 7,840 sampled frames across 31 videos, including changed-cell counts, masks and confirmed decisions. Java byte arrays and direct buffers were checked on a desktop JVM. The camera example was compiled to DEX for Android API 24. The earlier Nexus panel used Regional R3. AB1 Slow has yet to be measured on that tablet.
 
 ## C integration
+
+Call `dm_ab_reset(&detector)` on an initialized detector to clear the learned background and motion streak while keeping the dimensions. It returns 0 on success or -1 for a null pointer or invalid dimensions. Restart `elapsed_ms` at zero. The next valid update refreshes the caller's mask. Serialize reset with updates and reads of the same detector.
 
 Compile `src/deltamotion_ab.c` and add `src` to the include path, or use CMake with `add_subdirectory` and link the `deltamotion` target. The [Arduino example](examples/Basic/Basic.ino) prints 0, 0, 1, 0.
 

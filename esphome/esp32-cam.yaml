@@ -43,11 +43,12 @@ esp32_camera:
   idle_framerate: 0 fps
 
 external_components:
-  - source: github://2ruslan/DeltaMotion@main
+  - source: github://2ruslan/DeltaMotion@ci/ab1-cross-language
     components: [deltamotion]
 
 binary_sensor:
   - platform: deltamotion
+    id: motion_detector
     camera_id: cam
     name: "Camera Motion"
     idle_interval: 400ms

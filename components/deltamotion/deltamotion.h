@@ -19,6 +19,8 @@ class DeltaMotion final : public binary_sensor::BinarySensor,
     threshold_ = threshold;
   }
   void setup() override;
+  void dump_config() override;
+  void reset_detector();
   void loop() override;
   void on_camera_image(const std::shared_ptr<camera::CameraImage> &image) override;
 

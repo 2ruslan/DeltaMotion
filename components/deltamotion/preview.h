@@ -34,6 +34,8 @@ class MotionCamera final : public camera::Camera {
     color_ = color;
   }
   void setup() override;
+  void dump_config() override;
+  void reset_detector();
   void loop() override;
   void add_listener(camera::CameraListener *listener) override { listeners_.push_back(listener); }
   camera::CameraImageReader *create_image_reader() override;
@@ -57,6 +59,7 @@ class MotionCamera final : public camera::Camera {
   enum Phase { READY, CAPTURING, COMPLETE };
   std::atomic<Phase> phase_{READY};
   TaskHandle_t worker_handle_{nullptr};
+  bool reset_pending_{false};
   bool jpeg_ready_{false}, timed_out_{false};
   uint32_t detect_us_{0}, jpeg_us_{0};
   JpegQuality jpeg_{};

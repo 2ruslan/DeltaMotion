@@ -3,8 +3,25 @@
 #ifndef USE_DM_PREVIEW
 #include "deltamotion.h"
 #include <esp_timer.h>
+#include "esphome/core/log.h"
 
 namespace esphome::deltamotion {
+
+static const char *const TAG = "deltamotion";
+
+void DeltaMotion::dump_config() {
+  ESP_LOGCONFIG(TAG, "DeltaMotion " DM_DETECTOR_VERSION " sensor: grayscale, grid %dx%d", DM_AB_SIDE, DM_AB_SIDE);
+  ESP_LOGCONFIG(TAG, "  Idle %u ms, confirm %u ms, threshold %u cells",
+                unsigned(idle_), unsigned(confirm_), unsigned(threshold_));
+}
+
+void DeltaMotion::reset_detector() {
+  if (detector_.width) dm_ab_reset(&detector_);
+  previous_ = false;
+  due_ = 0;
+  invalidate_state();
+  ESP_LOGD(TAG, "Detector reset, waiting for baseline");
+}
 
 void DeltaMotion::setup() {
   camera_->add_listener(this);
@@ -18,9 +35,7 @@ void DeltaMotion::loop() {
   if (!timed_out_ && esp_timer_get_time() / 1000 - last_frame_ > 3000) {
     timed_out_ = true;
     status_set_warning("Camera timeout");
-    invalidate_state();
-    detector_.initialized = 0;
-    due_ = 0;
+    reset_detector();
   }
 }
 
@@ -38,12 +53,13 @@ void DeltaMotion::on_camera_image(const std::shared_ptr<camera::CameraImage> &im
       frame->width > 16384 || frame->height > 16384 ||
       frame->len != frame->width * frame->height) {
     status_set_warning("Expected packed grayscale");
-    invalidate_state();
-    detector_.initialized = 0;
+    reset_detector();
     return;
   }
-  if (!detector_.initialized || detector_.width != frame->width || detector_.height != frame->height) {
+  if (detector_.width != frame->width || detector_.height != frame->height) {
     dm_ab_init(&detector_, frame->width, frame->height);
+  }
+  if (!detector_.initialized) {
     previous_ = false;
     start_ = now;
   }

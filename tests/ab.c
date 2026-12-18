@@ -44,5 +44,29 @@ int main(void) {
     }
     assert(dm_ab_update_yuyv(&color,packed,sizeof packed,55,0,NULL)==-1);
     assert(dm_ab_update_yuyv(&color,packed,64*27+55,64,0,NULL)==-1);
+    /* Reset during confirmed motion must match a fresh detector. */
+    static dm_ab_detector fresh, empty;
+    assert(dm_ab_reset(NULL)==-1 && dm_ab_reset(&empty)==-1);
+    assert(dm_ab_init(&fresh,28,28)==0);
+    d=fresh;
+    memset(frame,0,sizeof frame);
+    assert(dm_ab_update(&d,frame,sizeof frame,32,0,bits)==0);
+    memset(frame,180,sizeof frame);
+    assert(dm_ab_update(&d,frame,sizeof frame,32,2500,bits)==784);
+    assert(dm_ab_update(&d,frame,sizeof frame,32,2600,bits)==784 && dm_ab_moving(&d));
+    assert(dm_ab_reset(&d)==0 && !dm_ab_moving(&d));
+    assert(!memcmp(&d,&fresh,sizeof d));
+    assert(dm_ab_reset(&d)==0 && dm_ab_reset(&color)==0);
+    memset(frame,255,sizeof frame);
+    memset(packed,255,sizeof packed);
+    assert(dm_ab_update(&d,frame,sizeof frame,32,0,bits)==0);
+    assert(dm_ab_update_yuyv(&color,packed,sizeof packed,64,0,other)==0);
+    assert(!memcmp(&d,&color,sizeof d) && d.dev[0]==56 && d.mean[0]==4080);
+    for (unsigned i=0;i<DM_AB_BYTES;i++) assert(bits[i]==0 && other[i]==0);
+    memset(frame,0,sizeof frame);
+    assert(dm_ab_update(&d,frame,sizeof frame,32,400,bits)==784 && !dm_ab_moving(&d));
+    assert(dm_ab_update(&d,frame,sizeof frame,32,500,bits)==784 && dm_ab_moving(&d));
+    assert(dm_ab_init(&empty,319,241)==0 && dm_ab_reset(&empty)==0);
+    assert(empty.width==319 && empty.height==241);
     return 0;
 }

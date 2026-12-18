@@ -18,6 +18,10 @@ typedef struct {
 } dm_ab_detector;
 /* One state per stream. Both dimensions must be in [28, 16384]. */
 int dm_ab_init(dm_ab_detector *d,unsigned w,unsigned h);
+/* Reset a previously initialized detector, retaining width and height.
+ * Returns 0 on success, -1 for NULL or invalid dimensions. Restart elapsed_ms
+ * at zero on the next frame. Caller-owned masks are updated on that frame. */
+int dm_ab_reset(dm_ab_detector *d);
 /* elapsed_ms is relative to the first frame. Optional mask: 98 bytes, LSB first.
  * Returns number of changed cells, -1 on invalid input, 0 on initialization. */
 int dm_ab_update(dm_ab_detector *d,const uint8_t *y,size_t length,size_t stride,

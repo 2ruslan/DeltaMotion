@@ -9,6 +9,10 @@ int dm_ab_init(dm_ab_detector *d,unsigned w,unsigned h) {
     return 0;
 }
 
+int dm_ab_reset(dm_ab_detector *d) {
+    return d ? dm_ab_init(d,d->width,d->height) : -1;
+}
+
 /* Exact floor((x+rate/2)/rate), including negative values, without
  * depending on signed right shift. Q4 inputs stay within +/-16320. */
 static inline int rounded(int x,unsigned shift) {

@@ -39,6 +39,28 @@ void MotionCamera::stop_stream(camera::CameraRequester r) {
   for (auto *listener : listeners_) listener->on_stream_stop();
 }
 
+void MotionCamera::dump_config() {
+  ESP_LOGCONFIG(TAG, "DeltaMotion " DM_DETECTOR_VERSION " preview: %ux%u %s, grid %dx%d",
+                W, H, color_ ? "YUYV" : "grayscale", DM_AB_SIDE, DM_AB_SIDE);
+  ESP_LOGCONFIG(TAG, "  Idle %u ms, confirm %u ms, threshold %d cells", idle_, confirm_, threshold_);
+  ESP_LOGCONFIG(TAG, "  Boxes %s, JPEG ceiling %d, buffer %u bytes in PSRAM",
+                boxes_ ? "on" : "off", quality_, unsigned(CAPACITY));
+  ESP_LOGCONFIG(TAG, "  Camera D0-D7: %d,%d,%d,%d,%d,%d,%d,%d", DM_PIN_D0, DM_PIN_D1, DM_PIN_D2,
+                DM_PIN_D3, DM_PIN_D4, DM_PIN_D5, DM_PIN_D6, DM_PIN_D7);
+  ESP_LOGCONFIG(TAG, "  XCLK %d SDA %d SCL %d VSYNC %d HREF %d PCLK %d PWDN %d RESET %d",
+                DM_PIN_XCLK, DM_PIN_SDA, DM_PIN_SCL, DM_PIN_VSYNC, DM_PIN_HREF,
+                DM_PIN_PCLK, DM_PIN_POWER_DOWN, DM_PIN_RESET);
+  if (worker_handle_)
+    ESP_LOGCONFIG(TAG, "  dm_cam minimum free stack: %u of 6144 bytes",
+                  unsigned(uxTaskGetStackHighWaterMark(worker_handle_)));
+}
+
+// Called by ESPHome automations on the main loop. Only the loop consumes
+// this flag, after the worker has relinquished the detector.
+void MotionCamera::reset_detector() {
+  reset_pending_ = true;
+}
+
 void MotionCamera::setup() {
   camera_config_t cfg{};
   cfg.pin_pwdn = DM_PIN_POWER_DOWN;
@@ -53,11 +75,6 @@ void MotionCamera::setup() {
   cfg.pin_vsync = DM_PIN_VSYNC;
   cfg.pin_href = DM_PIN_HREF;
   cfg.pin_pclk = DM_PIN_PCLK;
-  ESP_LOGI(TAG, "Camera D0-D7: %d,%d,%d,%d,%d,%d,%d,%d", cfg.pin_d0, cfg.pin_d1, cfg.pin_d2,
-           cfg.pin_d3, cfg.pin_d4, cfg.pin_d5, cfg.pin_d6, cfg.pin_d7);
-  ESP_LOGI(TAG, "XCLK %d SDA %d SCL %d VSYNC %d HREF %d PCLK %d PWDN %d RESET %d",
-           cfg.pin_xclk, cfg.pin_sccb_sda, cfg.pin_sccb_scl, cfg.pin_vsync, cfg.pin_href,
-           cfg.pin_pclk, cfg.pin_pwdn, cfg.pin_reset);
   cfg.xclk_freq_hz = 20000000;
   cfg.ledc_timer = LEDC_TIMER_0;
   cfg.ledc_channel = LEDC_CHANNEL_0;
@@ -94,7 +111,7 @@ void MotionCamera::capture_() {
       fb->width == W && fb->height == H && fb->len == stride * H) {
     const int64_t t = esp_timer_get_time();
     if (!detector_.initialized) {
-      dm_ab_init(&detector_, W, H);
+      if (!detector_.width) dm_ab_init(&detector_, W, H);
       start_ = t;
       previous_ = false;
     }
@@ -145,7 +162,15 @@ void MotionCamera::loop() {
     motion_->invalidate_state();
   }
   if (phase == CAPTURING) return;
-  if (phase == COMPLETE) {
+  if (reset_pending_) {
+    reset_pending_ = false;
+    if (phase == COMPLETE) pending_ |= request_;
+    if (detector_.width) dm_ab_reset(&detector_);
+    previous_ = moving_ = false;
+    due_ = 0;
+    motion_->invalidate_state();
+    ESP_LOGD(TAG, "Detector reset, waiting for baseline");
+  } else if (phase == COMPLETE) {
     // ESP-IDF reports the lifetime minimum free stack in bytes.
     const unsigned available = uxTaskGetStackHighWaterMark(worker_handle_);
     if (available < stack_min_) {
@@ -159,7 +184,8 @@ void MotionCamera::loop() {
     if (!valid_ || timed_out_) {
       pending_ |= request_;
       motion_->invalidate_state();
-      detector_.initialized = 0;
+      if (detector_.width) dm_ab_reset(&detector_);
+      previous_ = moving_ = false;
       status_set_warning("No camera frame");
       due_ = now + 100;
       timed_out_ = false;
@@ -183,7 +209,7 @@ void MotionCamera::loop() {
     }
     phase_.store(READY);
   }
-  if (now < due_) return;
+  if (reset_pending_ || now < due_) return;
   // Never overwrite bytes held by a slow API client. Detection continues.
   request_ = image_.use_count() == 1 ? (pending_.exchange(0) | streams_.load()) : 0;
   phase_.store(CAPTURING);
