@@ -8,7 +8,7 @@
 
 ## Arduino IDE
 
-Завантажте [DeltaMotion 0.1.0 ZIP](https://github.com/2ruslan/DeltaMotion/archive/refs/tags/0.1.0.zip) і виберіть **Sketch → Include Library → Add .ZIP Library**. У скетчі підключіть `<DeltaMotion.h>`. Приклад [Basic](examples/Basic/Basic.ino) працює без камери.
+Завантажте [DeltaMotion ZIP (main)](https://github.com/2ruslan/DeltaMotion/archive/refs/heads/main.zip) і виберіть **Sketch → Include Library → Add .ZIP Library**. У скетчі підключіть `<DeltaMotion.h>`. Приклад [Basic](examples/Basic/Basic.ino) працює без камери.
 
 Для [ESP32Camera](examples/ESP32Camera/ESP32Camera.ino) встановіть **esp32 by Espressif Systems** (перевірено з 3.2.0), виберіть **AI Thinker ESP32-CAM** із PSRAM і відкрийте **File → Examples → DeltaMotion → ESP32Camera**. Для інших плат змініть призначення контактів. Після прошивання відкрийте Serial Monitor на **115200 бод**. Скетч локально обробляє сірі кадри 320×240 та виводить кількість змінених комірок і підтверджений стан руху. Wi-Fi не потрібен.
 
@@ -43,6 +43,7 @@ external_components:
 
 binary_sensor:
   - platform: deltamotion
+    id: motion_detector
     camera_id: cam
     name: "Camera Motion"
     idle_interval: 400ms
@@ -52,7 +53,7 @@ binary_sensor:
 
 Камера постійно оновлює кадри. Детектор обробляє найближчий кадр після заданого інтервалу. Два послідовні виміри зі змінами щонайменше у чотирьох комірках підтверджують рух. Перший позитивний вимір прискорює наступну перевірку. Один негативний вимір вимикає датчик. Щоб довше утримувати сигнал, додайте стандартний фільтр `delayed_off`. Менший поріг `threshold` (1–784 комірки) підвищує чутливість. Якщо кадрів немає понад три секунди, стан стає невідомим. Після відновлення камери детектор заново ініціалізує фон.
 
-Збірку перевірено з ESPHome 2026.12.0 та ESP-IDF 6.1.1. Вимірювання Arduino нижче не враховують ESPHome та мережу. Для локальної розробки вкажіть `source: ../components` у прикладі й запустіть `python tests/test_esphome.py` у середовищі з ESPHome. Тест перевіряє конфігурацію та відповідність коду AB1 Slow у компоненті файлам із `src/`.
+Збірку перевірено з ESPHome 2026.12.0 та ESP-IDF 6.1.1. Вимірювання Arduino нижче не враховують ESPHome та мережу. Для локальної розробки вкажіть `source: ../components` у прикладі й запустіть `python tests/test_esphome.py` у середовищі з ESPHome. Щоб перевірити відповідність коду AB1 Slow у компоненті файлам із `src/`, запустіть `python tools/sync_core.py`.
 
 ### Діагностика та скидання фону
 
@@ -116,7 +117,7 @@ def sample(gray, elapsed_ms):
 4. Результат — кількість змінених комірок або −1 за помилки. Для карти змін передайте буфер на 98 байтів замість NULL. Біти йдуть по рядках від молодшого біта.
 5. `dm_ab_moving` підтверджує рух після двох послідовних вимірів із щонайменше чотирма зміненими комірками. Рекомендований інтервал — 400 мс, для підтвердження першого сигналу — 100 мс. Розкладом керує ваш застосунок.
 
-Числова версія пакета для засобів збірки — 0.1.0. Макрос `DM_DETECTOR_VERSION` повертає назву версії AB1 Slow.
+Числова версія пакета для засобів збірки — 0.2.0. Макрос `DM_DETECTOR_VERSION` повертає назву версії AB1 Slow.
 
 ## CDnet 2014
 

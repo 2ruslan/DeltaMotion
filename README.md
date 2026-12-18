@@ -8,7 +8,7 @@ DeltaMotion detects changes in a fixed camera view using an adaptive 28×28 back
 
 ## Arduino IDE
 
-Install [DeltaMotion 0.1.0 ZIP](https://github.com/2ruslan/DeltaMotion/archive/refs/tags/0.1.0.zip) via **Sketch → Include Library → Add .ZIP Library**. Include `<DeltaMotion.h>` in your sketch. The [Basic](examples/Basic/Basic.ino) example runs without a camera.
+Install [DeltaMotion ZIP (main)](https://github.com/2ruslan/DeltaMotion/archive/refs/heads/main.zip) via **Sketch → Include Library → Add .ZIP Library**. Include `<DeltaMotion.h>` in your sketch. The [Basic](examples/Basic/Basic.ino) example runs without a camera.
 
 For [ESP32Camera](examples/ESP32Camera/ESP32Camera.ino), install **esp32 by Espressif Systems** (tested with 3.2.0), select **AI Thinker ESP32-CAM** with PSRAM, then open **File → Examples → DeltaMotion → ESP32Camera**. Other boards need a different pin map. After uploading, open Serial Monitor at **115200 baud**. The sketch processes 320×240 grayscale frames locally. It prints the changed cell count and confirmed motion state. No Wi-Fi is required.
 
@@ -43,6 +43,7 @@ external_components:
 
 binary_sensor:
   - platform: deltamotion
+    id: motion_detector
     camera_id: cam
     name: "Camera Motion"
     idle_interval: 400ms
@@ -52,7 +53,7 @@ binary_sensor:
 
 The camera runs continuously. The detector samples the next frame after the interval expires. Two consecutive samples with at least four changed cells confirm motion. The first positive schedules a faster confirmation. One negative turns motion off. Use the standard `delayed_off` binary sensor filter to hold the signal longer. Lowering `threshold` (1–784 cells) increases sensitivity. After three seconds without frames the state becomes unknown. The next valid frame initializes a fresh background.
 
-Compiled with ESPHome 2026.12.0 and ESP-IDF 6.1.1. The Arduino measurements below exclude ESPHome and networking. For local development use `source: ../components` in the example and run `python tests/test_esphome.py` with ESPHome installed. The test checks the configuration and verifies that the bundled AB1 Slow sources match `src/`.
+Compiled with ESPHome 2026.12.0 and ESP-IDF 6.1.1. The Arduino measurements below exclude ESPHome and networking. For local development use `source: ../components` in the example and run `python tests/test_esphome.py` with ESPHome installed. Run `python tools/sync_core.py` to verify that the bundled AB1 Slow sources match `src/`.
 
 ### Diagnostics and background reset
 
@@ -141,7 +142,7 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-The package version for build tools is 0.1.0. The detector version is available as `DM_DETECTOR_VERSION`. DeltaMotion originated in the delta2system project.
+The package version for build tools is 0.2.0. The detector version is available as `DM_DETECTOR_VERSION`. DeltaMotion originated in the delta2system project.
 
 ## CDnet 2014
 

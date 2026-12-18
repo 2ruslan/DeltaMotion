@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.13)
-project(DeltaMotion VERSION 0.1.0 LANGUAGES C)
+project(DeltaMotion VERSION 0.2.0 LANGUAGES C)
 add_library(deltamotion STATIC src/deltamotion_ab.c)
 target_include_directories(deltamotion PUBLIC src)
 target_compile_features(deltamotion PUBLIC c_std_99)

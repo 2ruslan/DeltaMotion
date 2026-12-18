@@ -22,7 +22,7 @@ psram:
   speed: 80MHz
 
 external_components:
-  - source: github://2ruslan/DeltaMotion@ci/ab1-cross-language
+  - source: github://2ruslan/DeltaMotion@main
     refresh: always
     components: [deltamotion]
 
