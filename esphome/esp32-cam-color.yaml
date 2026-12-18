@@ -19,12 +19,21 @@ logger:
 psram:
 
 external_components:
-  - source: github://2ruslan/DeltaMotion@main
+  - source: github://2ruslan/DeltaMotion@ci/ab1-cross-language
     refresh: always
     components: [deltamotion]
 
 deltamotion:
   id: cam
+  camera_pins:
+    data_pins: [5, 18, 19, 21, 36, 39, 34, 35]  # D0 to D7
+    xclk: 0
+    sda: 26
+    scl: 27
+    vsync: 25
+    href: 23
+    pclk: 22
+    power_down: 32
   name: "DeltaMotion Camera"
   motion:
     name: "Camera Motion"

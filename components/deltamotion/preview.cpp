@@ -41,14 +41,23 @@ void MotionCamera::stop_stream(camera::CameraRequester r) {
 
 void MotionCamera::setup() {
   camera_config_t cfg{};
-  cfg.pin_pwdn = 32;
-  cfg.pin_reset = -1;
-  cfg.pin_xclk = 0;
-  cfg.pin_sccb_sda = 26;
-  cfg.pin_sccb_scl = 27;
-  cfg.pin_d0 = 5; cfg.pin_d1 = 18; cfg.pin_d2 = 19; cfg.pin_d3 = 21;
-  cfg.pin_d4 = 36; cfg.pin_d5 = 39; cfg.pin_d6 = 34; cfg.pin_d7 = 35;
-  cfg.pin_vsync = 25; cfg.pin_href = 23; cfg.pin_pclk = 22;
+  cfg.pin_pwdn = DM_PIN_POWER_DOWN;
+  cfg.pin_reset = DM_PIN_RESET;
+  cfg.pin_xclk = DM_PIN_XCLK;
+  cfg.pin_sccb_sda = DM_PIN_SDA;
+  cfg.pin_sccb_scl = DM_PIN_SCL;
+  cfg.pin_d0 = DM_PIN_D0; cfg.pin_d1 = DM_PIN_D1;
+  cfg.pin_d2 = DM_PIN_D2; cfg.pin_d3 = DM_PIN_D3;
+  cfg.pin_d4 = DM_PIN_D4; cfg.pin_d5 = DM_PIN_D5;
+  cfg.pin_d6 = DM_PIN_D6; cfg.pin_d7 = DM_PIN_D7;
+  cfg.pin_vsync = DM_PIN_VSYNC;
+  cfg.pin_href = DM_PIN_HREF;
+  cfg.pin_pclk = DM_PIN_PCLK;
+  ESP_LOGI(TAG, "Camera D0-D7: %d,%d,%d,%d,%d,%d,%d,%d", cfg.pin_d0, cfg.pin_d1, cfg.pin_d2,
+           cfg.pin_d3, cfg.pin_d4, cfg.pin_d5, cfg.pin_d6, cfg.pin_d7);
+  ESP_LOGI(TAG, "XCLK %d SDA %d SCL %d VSYNC %d HREF %d PCLK %d PWDN %d RESET %d",
+           cfg.pin_xclk, cfg.pin_sccb_sda, cfg.pin_sccb_scl, cfg.pin_vsync, cfg.pin_href,
+           cfg.pin_pclk, cfg.pin_pwdn, cfg.pin_reset);
   cfg.xclk_freq_hz = 20000000;
   cfg.ledc_timer = LEDC_TIMER_0;
   cfg.ledc_channel = LEDC_CHANNEL_0;

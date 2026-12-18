@@ -1,0 +1,47 @@
+# Seeed XIAO ESP32S3 Sense with camera and octal PSRAM. Replaces esp32_camera.
+esphome:
+  name: deltamotion-s3
+
+esp32:
+  board: seeed_xiao_esp32s3
+  flash_size: 8MB
+  framework:
+    type: esp-idf
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+logger:
+psram:
+  mode: octal
+  speed: 80MHz
+
+external_components:
+  - source: github://2ruslan/DeltaMotion@ci/ab1-cross-language
+    refresh: always
+    components: [deltamotion]
+
+deltamotion:
+  id: cam
+  camera_pins:
+    data_pins: [15, 17, 18, 16, 14, 12, 11, 48]  # D0 to D7
+    xclk: 10
+    sda: 40
+    scl: 39
+    vsync: 38
+    href: 47
+    pclk: 13
+  name: "DeltaMotion Camera"
+  motion:
+    name: "Camera Motion"
+  idle_interval: 400ms
+  confirm_interval: 100ms
+  threshold: 4
+  color: true
+  draw_boxes: true
+  quality: 70

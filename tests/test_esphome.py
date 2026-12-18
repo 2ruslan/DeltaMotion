@@ -37,6 +37,19 @@ class ESPHomeTest(unittest.TestCase):
                 self.validate(name)
         self.validate("esp32-cam-color.yaml", "quality: 70", "quality: 91", "90")
 
+    def test_camera_pins(self):
+        ai = "esp32-cam-color.yaml"
+        self.validate("xiao-esp32s3-sense.yaml")
+        self.validate(ai, "power_down: 32", "reset: GPIO32")
+        self.validate(ai, "sda: 26", "sda: GPIO27", "unique")
+        self.validate(ai, "data_pins: [5, 18,", "data_pins: [5,", "data_pins")
+        self.validate(ai, "xclk: 0", "xclk: GPIO34", "xclk")
+        self.validate(ai, "pclk: 22", "", "pclk")
+        s3 = "xiao-esp32s3-sense.yaml"
+        sample = (ROOT/"esphome"/s3).read_text(encoding="utf-8")
+        mapping = sample[sample.index("  camera_pins:"):sample.index('  name: "DeltaMotion Camera"')]
+        self.validate(s3, mapping, "", "Set camera_pins")
+
     def test_sensor(self):
         cases = [
             ("", "", None),
