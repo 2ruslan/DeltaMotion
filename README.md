@@ -69,6 +69,29 @@ button:
 
 For the sensor-only example use `id(motion_detector).reset_detector();` instead. Call from an ESPHome automation on the main loop. Preview waits for the current capture to finish. Motion becomes unknown until the next valid frame sets a new baseline. Warm-up restarts and no reboot is needed.
 
+## Exclusion zones
+
+To ignore a moving branch in the top right of a 320×240 frame, add the rectangle below. Coordinates start at the top left in pixels. The right and bottom edges are exclusive. Every overlapping cell is excluded from the count, output mask and motion confirmation. Its background still learns. The camera image remains visible.
+
+```c
+// After dm_ab_init(&detector, 320, 240)
+uint8_t excluded[DM_AB_BYTES] = {0};
+dm_ab_exclude_rect(&detector, excluded, 240, 0, 320, 60);
+// On each frame
+int count = dm_ab_update_excluding(&detector, y, length, stride, elapsed_ms, excluded, NULL);
+```
+
+In C and Arduino, reuse the 98-byte map across frames. Add rectangles with repeated calls (0 on success, −1 on invalid bounds). Use a separate output buffer in place of `NULL` for the motion map. For packed YUYV use `dm_ab_update_yuyv_excluding`. Pass a null exclusion map or use the original update functions to process all cells.
+
+In Python call `detector.exclude_rect(240, 0, 320, 60)` and in Java call `detector.excludeRect(240, 0, 320, 60)`. Rectangles accumulate and survive reset. Clear them with `clear_exclusions()` or `clearExclusions()`, respectively.
+
+In ESPHome place this option alongside `threshold` in the preview or binary sensor configuration. Use zero-based **28×28 grid cells** for position and size. Each rectangle must fit inside the grid.
+
+```yaml
+exclude_zones:
+  - {x: 21, y: 0, width: 7, height: 7}
+```
+
 ## Android
 
 Copy [DeltaMotion.java](android/deltamotion/DeltaMotion.java) into `app/src/main/java/deltamotion/`. The Java implementation needs no JNI. Reuse the detector and the camera buffers. The following example assumes tightly packed NV21.

@@ -68,5 +68,33 @@ int main(void) {
     assert(dm_ab_update(&d,frame,sizeof frame,32,500,bits)==784 && dm_ab_moving(&d));
     assert(dm_ab_init(&empty,319,241)==0 && dm_ab_reset(&empty)==0);
     assert(empty.width==319 && empty.height==241);
+    uint8_t excluded[DM_AB_BYTES]={0};
+    assert(dm_ab_init(&empty,57,29)==0);
+    assert(dm_ab_exclude_rect(&empty,excluded,2,0,4,1)==0 && excluded[0]==3);
+    assert(dm_ab_exclude_rect(&empty,excluded,56,28,57,29)==0 && excluded[97]==128);
+    assert(dm_ab_exclude_rect(&empty,excluded,0,0,58,29)==-1 && excluded[0]==3);
+    assert(dm_ab_exclude_rect(&empty,excluded,0,0,0,1)==-1);
+    assert(dm_ab_init(&d,28,28)==0 && dm_ab_init(&color,28,28)==0);
+    memset(frame,0,sizeof frame);
+    memset(packed,0,sizeof packed);
+    assert(dm_ab_update_excluding(&d,frame,sizeof frame,32,0,excluded,excluded)==-1);
+    assert(!d.initialized && excluded[0]==3);
+    for (unsigned i=0;i<4;i++) {
+        if (i) {
+            memset(frame,200,i==1?5:6);
+            memset(packed,200,i==1?10:12);
+            frame[27*32+27]=packed[27*64+54]=200;
+        }
+        int expected=i==0?0:i==1?3:4;
+        assert(dm_ab_update_excluding(&d,frame,sizeof frame,32,i*400,excluded,bits)==expected);
+        assert(dm_ab_update_yuyv_excluding(&color,packed,sizeof packed,64,i*400,excluded,other)==expected);
+        assert(!memcmp(bits,other,sizeof bits) && bits[97]==0);
+        assert(bits[0]==(i==0?0:i==1?28:60));
+        assert(!memcmp(&d,&color,sizeof d) && d.mean[0]==d.mean[2]);
+        assert(dm_ab_moving(&d)==(i==3));
+    }
+    assert(dm_ab_exclude_rect(&d,excluded,0,0,28,28)==0);
+    assert(dm_ab_update_excluding(&d,frame,sizeof frame,32,1600,excluded,NULL)==0);
+    assert(!dm_ab_moving(&d));
     return 0;
 }

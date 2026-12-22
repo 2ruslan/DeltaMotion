@@ -33,6 +33,7 @@ class MotionCamera final : public camera::Camera {
     jpeg_.current = quality;
     color_ = color;
   }
+  void set_excluded(const uint8_t *mask) { excluded_ = mask; }
   void setup() override;
   void dump_config() override;
   void reset_detector();
@@ -50,6 +51,7 @@ class MotionCamera final : public camera::Camera {
   binary_sensor::BinarySensor *motion_{nullptr};
   std::shared_ptr<PreviewFrame> image_;
   dm_ab_detector detector_{};
+  const uint8_t *excluded_{nullptr};
   unsigned idle_{400}, confirm_{100};
   int threshold_{4}, quality_{70};
   bool color_{false}, boxes_{true}, previous_{false}, moving_{false}, valid_{false};

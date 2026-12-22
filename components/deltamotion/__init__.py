@@ -14,6 +14,35 @@ AUTO_LOAD = ["camera", "binary_sensor"]
 Camera = cg.esphome_ns.namespace("deltamotion").class_("MotionCamera", cg.Component, cg.EntityBase)
 
 
+def validate_zone(zone):
+    if zone["x"] + zone["width"] > 28 or zone["y"] + zone["height"] > 28:
+        raise cv.Invalid("Exclusion exceeds the 28x28 grid")
+    return zone
+
+
+ZONE_OPTIONS = {
+    cv.GenerateID("exclusion_mask_id"): cv.declare_id(cg.uint8),
+    cv.Optional("exclude_zones", default=[]): cv.ensure_list(cv.All(cv.Schema({
+        cv.Required("x"): cv.int_range(min=0, max=27),
+        cv.Required("y"): cv.int_range(min=0, max=27),
+        cv.Required("width"): cv.int_range(min=1, max=28),
+        cv.Required("height"): cv.int_range(min=1, max=28),
+    }), validate_zone)),
+}
+
+
+def configure_zones(var, config):
+    if not config["exclude_zones"]:
+        return
+    mask = [0] * 98
+    for zone in config["exclude_zones"]:
+        for row in range(zone["y"], zone["y"] + zone["height"]):
+            for col in range(zone["x"], zone["x"] + zone["width"]):
+                i = row * 28 + col
+                mask[i >> 3] |= 1 << (i & 7)
+    cg.add(var.set_excluded(cg.static_const_array(config["exclusion_mask_id"], mask)))
+
+
 AI_THINKER = {
     "data_pins": [5, 18, 19, 21, 36, 39, 34, 35],
     "vsync": 25, "href": 23, "pclk": 22,
@@ -60,6 +89,7 @@ CONFIG_SCHEMA = cv.All(
         cv.Required("motion"): binary_sensor.binary_sensor_schema(device_class=DEVICE_CLASS_MOTION),
         cv.Optional("idle_interval", default="400ms"): interval,
         cv.Optional("confirm_interval", default="100ms"): interval,
+        **ZONE_OPTIONS,
         cv.Optional("threshold", default=4): cv.int_range(min=1, max=784),
         cv.Optional("camera_pins"): CAMERA_PINS,
         cv.Optional("color", default=False): cv.boolean,
@@ -96,6 +126,7 @@ async def to_code(config):
     await setup_entity(var, config, "camera")
     await cg.register_component(var, config)
     motion = await binary_sensor.new_binary_sensor(config["motion"])
+    configure_zones(var, config)
     cg.add(var.configure(motion, config["idle_interval"].total_milliseconds,
                          config["confirm_interval"].total_milliseconds,
                          config["threshold"], config["draw_boxes"], config["quality"], config["color"]))

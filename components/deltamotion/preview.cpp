@@ -117,9 +117,10 @@ void MotionCamera::capture_() {
     }
     uint8_t mask[DM_AB_BYTES];
     const int64_t ms = (t - start_) / 1000;
-    const auto update = color_ ? dm_ab_update_yuyv : dm_ab_update;
+    const auto update = color_ ? dm_ab_update_yuyv_excluding : dm_ab_update_excluding;
     const int count = update(&detector_, fb->buf, fb->len, stride,
-                             ms > UINT32_MAX ? UINT32_MAX : uint32_t(ms), request_ && boxes_ ? mask : nullptr);
+                             ms > UINT32_MAX ? UINT32_MAX : uint32_t(ms), excluded_,
+                             request_ && boxes_ ? mask : nullptr);
     const bool high = count >= threshold_;
     moving_ = high && previous_;
     due_ = t / 1000 + (high && !previous_ ? confirm_ : idle_);

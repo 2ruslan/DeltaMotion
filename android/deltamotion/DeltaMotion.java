@@ -9,6 +9,7 @@ public final class DeltaMotion {
     public static final int SIDE = 28, MASK_BYTES = 98, THRESHOLD = 4;
     private final int width, height;
     private final short[] mean = new short[SIDE * SIDE], dev = new short[SIDE * SIDE];
+    private final byte[] excluded = new byte[MASK_BYTES];
     private int streak;
     private boolean initialized;
 
@@ -18,6 +19,20 @@ public final class DeltaMotion {
         this.width = width;
         this.height = height;
     }
+
+    /** Exclude every cell overlapping [x0,x1) x [y0,y1) in pixels. */
+    public void excludeRect(int x0, int y0, int x1, int y1) {
+        if (x0 < 0 || x0 >= x1 || x1 > width || y0 < 0 || y0 >= y1 || y1 > height)
+            throw new IllegalArgumentException("Invalid exclusion rectangle");
+        for (int row = y0 * SIDE / height; row <= (y1 - 1) * SIDE / height; row++) {
+            for (int col = x0 * SIDE / width; col <= (x1 - 1) * SIDE / width; col++) {
+                int i = row * SIDE + col;
+                excluded[i >> 3] |= 1 << (i & 7);
+            }
+        }
+    }
+
+    public void clearExclusions() { Arrays.fill(excluded, (byte)0); }
 
     public void reset() { initialized = false; streak = 0; }
     public boolean moving() { return streak == 2; }
@@ -67,8 +82,11 @@ public final class DeltaMotion {
                 int diff = value - mean[i], limit = Math.max(192, dev[i] * 4);
                 boolean changed = Math.abs(diff) >= limit;
                 if (changed) {
-                    if (mask != null) mask[i >> 3] |= 1 << (i & 7);
-                    count++;
+                    int bit = 1 << (i & 7);
+                    if ((excluded[i >> 3] & bit) == 0) {
+                        if (mask != null) mask[i >> 3] |= bit;
+                        count++;
+                    }
                     diff = diff < 0 ? -limit : limit;
                 }
                 int shift = ms < 2400 ? 3 : (changed ? 7 : 5);

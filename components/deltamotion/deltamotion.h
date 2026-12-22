@@ -18,6 +18,7 @@ class DeltaMotion final : public binary_sensor::BinarySensor,
     confirm_ = confirm;
     threshold_ = threshold;
   }
+  void set_excluded(const uint8_t *mask) { excluded_ = mask; }
   void setup() override;
   void dump_config() override;
   void reset_detector();
@@ -27,6 +28,7 @@ class DeltaMotion final : public binary_sensor::BinarySensor,
  protected:
   esp32_camera::ESP32Camera *camera_{nullptr};
   dm_ab_detector detector_{};
+  const uint8_t *excluded_{nullptr};
   uint32_t idle_{400}, confirm_{100};
   uint16_t threshold_{DM_AB_THRESHOLD};
   int64_t start_{0}, due_{0}, last_frame_{0};

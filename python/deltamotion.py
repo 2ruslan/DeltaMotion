@@ -17,7 +17,20 @@ class DeltaMotion:
         self._y = [(i * height + SIDE - 1) // SIDE for i in range(1, SIDE + 1)]
         self._mean = array("H", [0]) * (SIDE * SIDE)
         self._dev = array("H", [0]) * (SIDE * SIDE)
+        self._excluded = bytearray(MASK_BYTES)
         self.reset()
+
+    def exclude_rect(self, x0, y0, x1, y1):
+        """Exclude every cell overlapping [x0,x1) x [y0,y1) in pixels."""
+        if not (0 <= x0 < x1 <= self.width and 0 <= y0 < y1 <= self.height):
+            raise ValueError("Invalid exclusion rectangle")
+        for row in range(y0 * SIDE // self.height, (y1 - 1) * SIDE // self.height + 1):
+            for col in range(x0 * SIDE // self.width, (x1 - 1) * SIDE // self.width + 1):
+                i = row * SIDE + col
+                self._excluded[i >> 3] |= 1 << (i & 7)
+
+    def clear_exclusions(self):
+        self._excluded[:] = _EMPTY
 
     def reset(self):
         self._ready = False
@@ -62,9 +75,11 @@ class DeltaMotion:
                     limit = max(192, dev[i] * 4)
                     changed = abs(diff) >= limit
                     if changed:
-                        if mask is not None:
-                            mask[i >> 3] |= 1 << (i & 7)
-                        count += 1
+                        bit = 1 << (i & 7)
+                        if not self._excluded[i >> 3] & bit:
+                            if mask is not None:
+                                mask[i >> 3] |= bit
+                            count += 1
                         diff = -limit if diff < 0 else limit
                     shift = 3 if warm else (7 if changed else 5)
                     half = 1 << (shift - 1)

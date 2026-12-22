@@ -5,6 +5,8 @@ import esphome.config_validation as cv
 from esphome.const import DEVICE_CLASS_MOTION
 import esphome.final_validate as fv
 
+from . import ZONE_OPTIONS, configure_zones
+
 DEPENDENCIES = ["esp32_camera"]
 DeltaMotion = cg.esphome_ns.namespace("deltamotion").class_(
     "DeltaMotion", binary_sensor.BinarySensor, cg.Component
@@ -24,6 +26,7 @@ CONFIG_SCHEMA = binary_sensor.binary_sensor_schema(
     cv.Required("camera_id"): cv.use_id(esp32_camera.ESP32Camera),
     cv.Optional("idle_interval", default="400ms"): interval,
     cv.Optional("confirm_interval", default="100ms"): interval,
+    **ZONE_OPTIONS,
     cv.Optional("threshold", default=4): cv.int_range(min=1, max=784),
 }).extend(cv.COMPONENT_SCHEMA)
 
@@ -50,5 +53,6 @@ async def to_code(config):
     camera = await cg.get_variable(config["camera_id"])
     var = await binary_sensor.new_binary_sensor(config)
     await cg.register_component(var, config)
+    configure_zones(var, config)
     cg.add(var.configure(camera, config["idle_interval"].total_milliseconds,
                          config["confirm_interval"].total_milliseconds, config["threshold"]))

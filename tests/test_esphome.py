@@ -31,6 +31,13 @@ class ESPHomeTest(unittest.TestCase):
             else:
                 self.assertEqual(run.returncode, 0, output)
 
+    def test_exclusions(self):
+        for name, indent in [("esp32-cam.yaml", "    "), ("esp32-cam-color.yaml", "  ")]:
+            prefix = "threshold: 4\n" + indent + "exclude_zones: "
+            self.validate(name, "threshold: 4", prefix + "[{x: 21, y: 0, width: 7, height: 7}]")
+            self.validate(name, "threshold: 4", prefix + "[{x: 22, y: 0, width: 7, height: 7}]",
+                          "Exclusion exceeds")
+
     def test_preview(self):
         for name in ("esp32-cam-preview.yaml","esp32-cam-color.yaml"):
             with self.subTest(example=name):

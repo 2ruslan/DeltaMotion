@@ -64,8 +64,8 @@ void DeltaMotion::on_camera_image(const std::shared_ptr<camera::CameraImage> &im
     start_ = now;
   }
   const int64_t elapsed = now - start_;
-  const int count = dm_ab_update(&detector_, frame->buf, frame->len, frame->width,
-                                 elapsed > UINT32_MAX ? UINT32_MAX : uint32_t(elapsed), nullptr);
+  const int count = dm_ab_update_excluding(&detector_, frame->buf, frame->len, frame->width,
+                                 elapsed > UINT32_MAX ? UINT32_MAX : uint32_t(elapsed), excluded_, nullptr);
   status_clear_warning();
   const bool high = count >= threshold_;
   if (high && !previous_) due_ = now + confirm_;

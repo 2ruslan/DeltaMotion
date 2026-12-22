@@ -29,6 +29,17 @@ int dm_ab_update(dm_ab_detector *d,const uint8_t *y,size_t length,size_t stride,
 /* Packed Y0 U Y1 V with even width. Stride and length are in bytes. */
 int dm_ab_update_yuyv(dm_ab_detector *d,const uint8_t *data,size_t length,size_t stride,
                       uint32_t elapsed_ms,uint8_t *mask);
+/* Add cells touching pixels in [x0,x1) x [y0,y1) to a zero-initialized
+ * DM_AB_BYTES map. Returns -1 for invalid bounds, 0 on success. */
+int dm_ab_exclude_rect(const dm_ab_detector *d,uint8_t *excluded,
+                       unsigned x0,unsigned y0,unsigned x1,unsigned y1);
+/* Set bits in excluded suppress counts, output bits and confirmation, while
+ * background learning continues. Use separate DM_AB_BYTES maps, row-major,
+ * LSB first. NULL excluded enables all cells. */
+int dm_ab_update_excluding(dm_ab_detector *d,const uint8_t *y,size_t length,size_t stride,
+                           uint32_t elapsed_ms,const uint8_t *excluded,uint8_t *mask);
+int dm_ab_update_yuyv_excluding(dm_ab_detector *d,const uint8_t *data,size_t length,size_t stride,
+                                uint32_t elapsed_ms,const uint8_t *excluded,uint8_t *mask);
 int dm_ab_moving(const dm_ab_detector *d);
 #ifdef __cplusplus
 }

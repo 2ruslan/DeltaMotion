@@ -8,6 +8,26 @@ from deltamotion import DeltaMotion
 
 
 class MotionTest(unittest.TestCase):
+    def test_zones(self):
+        d = DeltaMotion(28, 28)
+        d.exclude_rect(0, 0, 2, 1)
+        d.exclude_rect(27, 27, 28, 28)
+        with self.assertRaises(ValueError):
+            d.exclude_rect(0, 0, 29, 1)
+        d.reset()
+        mask, frame = bytearray(98), bytearray(784)
+        d.update(frame, 28, 0)
+        frame[:5] = bytes([200]) * 5
+        frame[-1] = 200
+        self.assertEqual(d.update(frame, 28, 400, mask), 3)
+        self.assertEqual(mask, bytes([28]) + bytes(97))
+        self.assertEqual(d.next_delay_ms, 400)
+        d.clear_exclusions()
+        self.assertEqual(d.update(frame, 28, 800), 6)
+        self.assertFalse(d.moving)
+        d.update(frame, 28, 900)
+        self.assertTrue(d.moving)
+
     def test_numpy(self):
         try:
             import numpy as np

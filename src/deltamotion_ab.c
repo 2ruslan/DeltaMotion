@@ -13,6 +13,19 @@ int dm_ab_reset(dm_ab_detector *d) {
     return d ? dm_ab_init(d,d->width,d->height) : -1;
 }
 
+int dm_ab_exclude_rect(const dm_ab_detector *d,uint8_t *excluded,
+                       unsigned x0,unsigned y0,unsigned x1,unsigned y1) {
+    if (!d || !excluded || x0>=x1 || y0>=y1 || x1>d->width || y1>d->height) return -1;
+    unsigned last_row=(y1-1)*DM_AB_SIDE/d->height;
+    unsigned last_col=(x1-1)*DM_AB_SIDE/d->width;
+    for (unsigned row=y0*DM_AB_SIDE/d->height;row<=last_row;row++)
+        for (unsigned col=x0*DM_AB_SIDE/d->width;col<=last_col;col++) {
+            unsigned i=row*DM_AB_SIDE+col;
+            excluded[i>>3]|=(uint8_t)(1u<<(i&7));
+        }
+    return 0;
+}
+
 /* Exact floor((x+rate/2)/rate), including negative values, without
  * depending on signed right shift. Q4 inputs stay within +/-16320. */
 static inline int rounded(int x,unsigned shift) {
@@ -24,8 +37,8 @@ static inline int rounded(int x,unsigned shift) {
 __attribute__((always_inline))
 #endif
 static inline int update_plane(dm_ab_detector *d,const uint8_t *y,size_t length,size_t stride,
-                               uint32_t elapsed_ms,uint8_t *mask,unsigned step) {
-    if (!d || !y || !d->width) return -1;
+                               uint32_t elapsed_ms,const uint8_t *excluded,uint8_t *mask,unsigned step) {
+    if (!d || !y || !d->width || (mask && mask==excluded)) return -1;
     size_t row_bytes=(size_t)d->width*step;
     if (stride<row_bytes || length<row_bytes ||
         (length-row_bytes)/stride < (size_t)d->height-1) return -1;
@@ -58,8 +71,10 @@ static inline int update_plane(dm_ab_detector *d,const uint8_t *y,size_t length,
             if (limit<192) limit=192;
             int changed=absdiff>=limit;
             if (changed) {
-                if (mask) mask[i>>3]|=(uint8_t)(1u<<(i&7));
-                count++;
+                if (!excluded || !(excluded[i>>3] & (1u<<(i&7)))) {
+                    if (mask) mask[i>>3]|=(uint8_t)(1u<<(i&7));
+                    count++;
+                }
                 absdiff=limit;
                 diff=diff<0?-limit:limit;
             }
@@ -77,13 +92,23 @@ static inline int update_plane(dm_ab_detector *d,const uint8_t *y,size_t length,
 
 int dm_ab_update(dm_ab_detector *d,const uint8_t *y,size_t length,size_t stride,
                  uint32_t elapsed_ms,uint8_t *mask) {
-    return update_plane(d,y,length,stride,elapsed_ms,mask,1);
+    return dm_ab_update_excluding(d,y,length,stride,elapsed_ms,NULL,mask);
+}
+
+int dm_ab_update_excluding(dm_ab_detector *d,const uint8_t *y,size_t length,size_t stride,
+                           uint32_t elapsed_ms,const uint8_t *excluded,uint8_t *mask) {
+    return update_plane(d,y,length,stride,elapsed_ms,excluded,mask,1);
 }
 
 int dm_ab_update_yuyv(dm_ab_detector *d,const uint8_t *data,size_t length,size_t stride,
                       uint32_t elapsed_ms,uint8_t *mask) {
+    return dm_ab_update_yuyv_excluding(d,data,length,stride,elapsed_ms,NULL,mask);
+}
+
+int dm_ab_update_yuyv_excluding(dm_ab_detector *d,const uint8_t *data,size_t length,size_t stride,
+                                uint32_t elapsed_ms,const uint8_t *excluded,uint8_t *mask) {
     if (!d || (d->width & 1)) return -1;
-    return update_plane(d,data,length,stride,elapsed_ms,mask,2);
+    return update_plane(d,data,length,stride,elapsed_ms,excluded,mask,2);
 }
 
 int dm_ab_moving(const dm_ab_detector *d) { return d && d->streak==2; }
